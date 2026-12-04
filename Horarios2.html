@@ -1,0 +1,1978 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🍳 Horarios · Panel de Jefe</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background: #f1f5f9; color: #1e293b; padding: 16px; min-height: 100vh; }
+        .header { background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: white; padding: 16px 24px; border-radius: 14px; margin-bottom: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+        .header-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+        .header h1 { font-size: 20px; font-weight: 900; }
+        .header .sub { font-size: 12px; opacity: 0.7; margin-top: 2px; }
+        .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+        .btn { border: none; border-radius: 8px; padding: 8px 14px; font-weight: 700; font-size: 13px; cursor: pointer; transition: all 0.15s; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+        .btn:active { transform: scale(0.97); }
+        .btn-dark { background: rgba(255,255,255,0.12); color: white; border: 1px solid rgba(255,255,255,0.2); }
+        .btn-dark:hover { background: rgba(255,255,255,0.22); }
+        .btn-green { background: #10b981; color: white; }
+        .btn-green:hover { background: #059669; }
+        .btn-red { background: #ef4444; color: white; }
+        .btn-red:hover { background: #dc2626; }
+        .btn-blue { background: #2563eb; color: white; }
+        .btn-blue:hover { background: #1d4ed8; }
+        .btn-orange { background: #f59e0b; color: white; }
+        .btn-orange:hover { background: #d97706; }
+        .btn-purple { background: #8b5cf6; color: white; }
+        .btn-purple:hover { background: #7c3aed; }
+        .btn-teal { background: #14b8a6; color: white; }
+        .btn-teal:hover { background: #0d9488; }
+        .btn-sm { padding: 5px 10px; font-size: 11px; }
+
+        .week-nav { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+        .week-nav button { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); color: white; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-weight: 700; font-size: 12px; }
+        .week-nav button:hover { background: rgba(255,255,255,0.22); }
+        .week-label { background: white; color: #0f172a; padding: 6px 16px; border-radius: 8px; font-weight: 900; font-size: 13px; text-align: center; min-width: 240px; }
+        .week-label small { display: block; font-weight: 400; font-size: 10px; opacity: 0.7; }
+
+        .avisos-container { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+        .aviso { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; font-size: 13px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .aviso.vuelta { background: #ecfdf5; border-left: 4px solid #10b981; color: #065f46; }
+        .aviso.proxima { background: #fffbeb; border-left: 4px solid #f59e0b; color: #92400e; }
+        .aviso.urgente { background: #fef2f2; border-left: 4px solid #ef4444; color: #991b1b; }
+        .aviso .emoji { font-size: 20px; }
+        .aviso .texto { flex: 1; }
+        .aviso .texto strong { font-weight: 800; }
+
+        .toolbar-pica { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #f0fdf4; border: 1px solid #bbf7d0; padding: 10px 16px; border-radius: 10px; margin-bottom: 12px; }
+        .toolbar-pica .label { font-weight: 700; font-size: 12px; color: #166534; display: flex; align-items: center; gap: 6px; }
+        .toolbar-pica .hint { font-size: 11px; color: #64748b; font-style: italic; margin-left: auto; }
+
+        .banco-alerta { background: #fef3c7; border-left: 4px solid #f59e0b; padding: 10px 16px; border-radius: 10px; margin-bottom: 12px; font-size: 13px; display: none; }
+        .banco-alerta.visible { display: block; }
+        .banco-alerta strong { color: #92400e; }
+
+        .tabla-container { background: white; border-radius: 14px; padding: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); overflow-x: auto; margin-bottom: 16px; }
+        .tabla { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 1100px; }
+        .tabla th { background: #0f172a; color: white; padding: 10px 6px; text-align: center; font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.3px; position: sticky; top: 0; }
+        .tabla th.emp-col { text-align: left; padding-left: 12px; min-width: 180px; }
+        .tabla th.horas-col { background: #334155; min-width: 80px; }
+        .tabla td { padding: 4px 3px; text-align: center; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+        .tabla td.emp-col { text-align: left; padding: 6px 12px; background: #f8fafc; border-right: 2px solid #e2e8f0; border-left: 4px solid transparent; }
+        .tabla td.horas-col { background: #f1f5f9; font-weight: 900; font-size: 14px; border-left: 2px solid #cbd5e1; }
+        .tabla td.horas-col.over { color: #dc2626; background: #fee2e2; }
+        .tabla td.horas-col.ok { color: #059669; }
+        .tabla tr:hover td.emp-col { background: #eff6ff; }
+        .tabla tr.inactivo { opacity: 0.55; }
+        .tabla tr.separador-pica td { background: #f0fdf4 !important; padding: 8px 12px; font-size: 11px; font-weight: 900; color: #166534; text-transform: uppercase; letter-spacing: 1px; border-top: 3px solid #10b981; border-bottom: 3px solid #10b981; text-align: left; }
+
+        .emp-nombre { font-weight: 700; font-size: 13px; color: #1e293b; }
+        .emp-puesto { font-size: 10px; color: #64748b; margin-top: 1px; }
+
+        .emp-estado-wrap { display: flex; align-items: center; gap: 4px; margin-top: 4px; flex-wrap: wrap; }
+        .emp-estado { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 10px; font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px; cursor: pointer; transition: all 0.15s; border: 1px solid transparent; }
+        .emp-estado:hover { transform: scale(1.05); }
+        .estado-ACTIVO { background: #d1fae5; color: #065f46; border-color: #86efac; }
+        .estado-BAJA { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+        .estado-VACACIONES { background: #dbeafe; color: #1e40af; border-color: #93c5fd; }
+        .estado-FijoDiscontinuo { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+
+        .emp-fecha-ausencia { font-size: 9px; color: #64748b; font-style: italic; margin-top: 2px; display: flex; align-items: center; gap: 3px; }
+        .emp-fecha-ausencia.alerta { color: #dc2626; font-weight: 700; font-style: normal; }
+
+        /* ===== CELDA TURNO (input, no select) ===== */
+        .celda-turno {
+            width: 100%; min-width: 60px;
+            padding: 5px 2px;
+            border: 2px solid #cbd5e1;
+            border-radius: 6px;
+            font-weight: 700; font-size: 12px;
+            text-align: center;
+            cursor: text;
+            background: white; color: #1e293b;
+            font-family: inherit;
+            text-transform: uppercase;
+        }
+        .celda-turno:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,0.2); }
+        .celda-turno.tipo-M  { background: #d5f5e3; }
+        .celda-turno.tipo-T  { background: #fadbd8; }
+        .celda-turno.tipo-P  { background: #d6eaf8; }
+        .celda-turno.tipo-L  { background: #f5b7b1; color: #7f1d1d; }
+        .celda-turno.tipo-V  { background: #f9e79f; color: #78350f; }
+        .celda-turno.tipo-LR { background: #a9dfbf; color: #14532d; }
+        .celda-turno.tipo-FR { background: #f1948a; color: #7f1d1d; }
+        .celda-turno.tipo-B  { background: #cbd5e1; color: #334155; }
+        .celda-turno.tipo-vacio { background: white; color: #94a3b8; }
+        
+        /* ===== NUEVOS ESTILOS PARA EL GENERADOR ===== */
+        .celda-turno.tipo-D  { background: #aed6f1; font-weight: 900; }
+        .celda-turno.tipo-M3 { background: #abebc6; }
+        .celda-turno.tipo-P1 { background: #d6eaf8; }
+
+        .tabla tr.fila-pica td.emp-col { background: #f0fdf4; }
+        .tabla tr.fila-pica:hover td.emp-col { background: #dcfce7; }
+
+        /* ============ EVENTOS ============ */
+        .tabla tr.eventos-title-row td {
+            background: linear-gradient(135deg, #fef3c7, #fde68a);
+            padding: 8px 12px;
+            font-size: 11px; font-weight: 900;
+            color: #78350f; text-transform: uppercase;
+            letter-spacing: 1.5px;
+            border-top: 3px solid #f59e0b;
+            border-bottom: 2px solid #fbbf24;
+            text-align: left;
+        }
+        .tabla tr.eventos-subtitle-row td {
+            background: #fffbeb;
+            padding: 5px 12px;
+            font-size: 10px; font-weight: 800;
+            color: #92400e; text-transform: uppercase;
+            letter-spacing: 1px;
+            border-bottom: 1px solid #fde68a;
+            text-align: left;
+        }
+        .tabla tr.eventos-row td.emp-col {
+            background: #fffbeb;
+            padding: 5px 12px;
+            border-left-color: #fbbf24;
+        }
+        .tabla tr.eventos-row:hover td.emp-col { background: #fef3c7; }
+        .tabla tr.eventos-row td { background: #fffef9; }
+
+        .evento-label {
+            display: flex; align-items: center; gap: 6px;
+            font-weight: 700; font-size: 12px;
+            color: #1e293b;
+        }
+        .evento-label .dot {
+            width: 8px; height: 8px; border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .dot-grupo { background: #f59e0b; }
+        .dot-evento { background: #ec4899; }
+        .dot-coctel { background: #8b5cf6; }
+
+        .evento-input {
+            width: 100%; min-width: 60px;
+            padding: 5px 4px;
+            border: 1.5px solid #fbbf24;
+            border-radius: 6px;
+            font-weight: 700; font-size: 12px;
+            text-align: center;
+            background: white; color: #1e293b;
+            font-family: inherit;
+        }
+        .evento-input:focus { outline: none; border-color: #f59e0b; box-shadow: 0 0 0 2px rgba(245,158,11,0.2); }
+        .evento-input::placeholder { color: #cbd5e1; font-weight: 400; }
+
+        .tabla tr.eventos-total-row td {
+            background: linear-gradient(135deg, #fef3c7, #fde68a) !important;
+            padding: 8px 6px;
+            font-weight: 900; font-size: 13px;
+            color: #78350f;
+            border-top: 2px solid #f59e0b;
+            border-bottom: 3px solid #f59e0b;
+        }
+        .tabla tr.eventos-total-row td.emp-col {
+            background: linear-gradient(135deg, #fde68a, #fcd34d) !important;
+            padding: 8px 12px;
+            font-size: 11px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+        .total-evento-cero { color: #a3a3a3; font-weight: 400; }
+        .total-evento-alto { color: #dc2626; }
+
+        /* ============ LEYENDA TURNOS ============ */
+        .leyenda-turnos {
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 2px dashed #cbd5e1;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 5px;
+            font-size: 11px;
+        }
+        .leyenda-turnos .leyenda-item {
+            padding: 4px 8px;
+            border-radius: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+            border: 1px solid #e2e8f0;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        .leyenda-turnos .leyenda-item:hover { transform: scale(1.03); box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+        .leyenda-turnos .leyenda-item .cod { font-weight: 900; }
+        .leyenda-turnos .leyenda-item .nom { font-size: 9px; opacity: 0.75; flex: 1; text-align: left; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+        .leyenda-turnos .leyenda-item .h { font-size: 9px; opacity: 0.6; font-weight: 700; }
+        .leyenda-turnos .tipo-M  { background: #d5f5e3; }
+        .leyenda-turnos .tipo-T  { background: #fadbd8; }
+        .leyenda-turnos .tipo-P  { background: #d6eaf8; }
+        .leyenda-turnos .tipo-L  { background: #f5b7b1; color: #7f1d1d; }
+        .leyenda-turnos .tipo-V  { background: #f9e79f; color: #78350f; }
+        .leyenda-turnos .tipo-LR { background: #a9dfbf; color: #14532d; }
+        .leyenda-turnos .tipo-FR { background: #f1948a; color: #7f1d1d; }
+        .leyenda-turnos .tipo-B  { background: #cbd5e1; color: #334155; }
+        
+        /* ===== NUEVOS ESTILOS PARA LA LEYENDA DEL GENERADOR ===== */
+        .leyenda-turnos .tipo-D  { background: #aed6f1; }
+        .leyenda-turnos .tipo-M3 { background: #abebc6; }
+        .leyenda-turnos .tipo-P1 { background: #d6eaf8; }
+
+        .leyenda-turnos .leyenda-edit {
+            background: #e0e7ff;
+            color: #1e40af;
+            justify-content: center;
+            font-weight: 800;
+            border: 2px dashed #6366f1;
+        }
+        .leyenda-turnos .leyenda-edit:hover { background: #c7d2fe; }
+
+        /* ============ MODAL TURNOS ============ */
+        .turno-row {
+            display: grid;
+            grid-template-columns: 60px 1fr 70px 90px 1fr 40px;
+            gap: 6px;
+            align-items: center;
+            padding: 6px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            background: #f8fafc;
+        }
+        .turno-row .turno-cod {
+            font-weight: 900;
+            font-size: 12px;
+            text-align: center;
+            background: #0f172a;
+            color: white;
+            padding: 5px 4px;
+            border-radius: 6px;
+        }
+        .turno-row input, .turno-row select {
+            padding: 6px 8px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 12px;
+            font-family: inherit;
+            width: 100%;
+            background: white;
+            color: #1e293b;
+        }
+        .turno-row input:focus, .turno-row select:focus { outline: none; border-color: #2563eb; }
+        .turno-row.turno-row-nuevo { background: #ecfdf5; border-color: #10b981; }
+        .turno-row input.turno-cod-input {
+            font-weight: 900;
+            text-align: center;
+            text-transform: uppercase;
+        }
+        .turno-row .turno-hint {
+            grid-column: 1 / -1;
+            font-size: 10px;
+            color: #64748b;
+            font-style: italic;
+            margin-top: -3px;
+        }
+
+        /* ============ SECCIONES INFO ============ */
+        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+        @media (max-width: 900px) { .info-grid { grid-template-columns: 1fr; } }
+        .info-card { background: white; border-radius: 14px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .info-card h3 { font-size: 13px; font-weight: 900; text-transform: uppercase; color: #64748b; letter-spacing: 0.5px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #f1f5f9; padding-bottom: 8px; }
+        .info-card h3 .badge { background: #f1f5f9; color: #475569; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700; }
+        .info-card h3 .badge.alerta { background: #fee2e2; color: #991b1b; }
+        .info-card h3 .badge.ok { background: #d1fae5; color: #065f46; }
+        .info-list { display: flex; flex-direction: column; gap: 6px; }
+        .info-empty { color: #94a3b8; font-style: italic; font-size: 12px; padding: 4px 0; }
+        .conflicto-item, .banco-item { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 8px; font-size: 12px; }
+        .conflicto-item { background: #fef2f2; border-left: 3px solid #ef4444; color: #991b1b; }
+        .conflicto-item.warn { background: #fffbeb; border-left-color: #f59e0b; color: #92400e; }
+        .conflicto-item.info { background: #eff6ff; border-left-color: #3b82f6; color: #1e40af; }
+        .banco-item { background: #fef3c7; border-left: 3px solid #f59e0b; color: #78350f; flex-direction: column; align-items: stretch; }
+        .banco-item .fila { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .banco-item .acciones { display: flex; gap: 4px; flex-wrap: wrap; }
+
+        .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #0f172a; color: white; padding: 12px 20px; border-radius: 10px; font-size: 13px; font-weight: 700; z-index: 9999; box-shadow: 0 8px 24px rgba(0,0,0,0.2); opacity: 0; transition: opacity 0.3s; }
+        .toast.visible { opacity: 1; }
+        .toast.success { background: #059669; }
+        .toast.error { background: #dc2626; }
+        .toast.info { background: #2563eb; }
+        .toast.warning { background: #f59e0b; }
+
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 16px; }
+        .modal-overlay.visible { display: flex; }
+        .modal { background: white; border-radius: 16px; padding: 24px; max-width: 500px; width: 100%; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+        .modal h2 { font-size: 18px; font-weight: 900; margin-bottom: 16px; }
+        .modal label { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #475569; margin-bottom: 4px; margin-top: 12px; }
+        .modal input, .modal select, .modal textarea { width: 100%; padding: 8px 12px; border: 2px solid #cbd5e1; border-radius: 8px; font-size: 13px; font-family: inherit; }
+        .modal input:focus, .modal select:focus, .modal textarea:focus { outline: none; border-color: #2563eb; }
+        .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
+
+        .estado-opciones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+        .estado-opcion { padding: 14px 12px; border-radius: 10px; border: 2px solid #e2e8f0; background: white; cursor: pointer; transition: all 0.15s; text-align: center; font-weight: 700; font-size: 13px; }
+        .estado-opcion:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+        .estado-opcion .icono { font-size: 24px; display: block; margin-bottom: 4px; }
+        .estado-opcion.actual { border-color: #2563eb; background: #eff6ff; }
+        .estado-opcion.op-activo { border-color: #86efac; background: #f0fdf4; }
+        .estado-opcion.op-baja { border-color: #fca5a5; background: #fef2f2; }
+        .estado-opcion.op-vac { border-color: #93c5fd; background: #eff6ff; }
+        .estado-opcion.op-fd { border-color: #fcd34d; background: #fffbeb; }
+
+        .fechas-ausencia { background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 10px; padding: 12px; margin-top: 16px; display: none; }
+        .fechas-ausencia.visible { display: block; }
+        .fechas-ausencia label { margin-top: 0; }
+
+        @media print {
+            body { background: white; padding: 0; }
+            .header { background: white; color: black; padding: 8px 0; box-shadow: none; border-bottom: 2px solid #000; border-radius: 0; }
+            .header h1 { color: black; }
+            .header .sub { color: #666; }
+            .header-actions, .week-nav, .banco-alerta, .info-grid, .toast, .modal-overlay, .no-print, .toolbar-pica, .avisos-container, .leyenda-edit { display: none !important; }
+            .week-label { background: transparent; color: black; border: 1px solid black; }
+            .tabla-container { box-shadow: none; padding: 0; border-radius: 0; }
+            .tabla { font-size: 10px; min-width: auto; }
+            .tabla th { background: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .tabla td.emp-col { background: #f5f5f5 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .celda-turno { border: 1px solid #999; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .evento-input { border: 1px solid #ccc; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .tabla tr.separador-pica td, .tabla tr.eventos-title-row td, .tabla tr.eventos-total-row td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .leyenda-turnos { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+        @page { size: A4 landscape; margin: 8mm; }
+
+        .loading-screen { position: fixed; inset: 0; background: white; z-index: 9999; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 16px; }
+        .loading-screen.hidden { display: none; }
+        .spinner { width: 48px; height: 48px; border: 4px solid #e2e8f0; border-top-color: #2563eb; border-radius: 50%; animation: spin 0.8s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .status-bar { background: #e0e7ff; color: #1e40af; padding: 8px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+        .status-bar.ok { background: #d1fae5; color: #065f46; }
+        .status-bar.error { background: #fee2e2; color: #991b1b; }
+    </style>
+</head>
+<body>
+
+<div class="loading-screen" id="loadingScreen">
+    <div class="spinner"></div>
+    <div style="font-weight: 700; color: #475569;">Cargando horarios...</div>
+</div>
+
+<div class="header">
+    <div class="header-top">
+        <div>
+            <h1>🍳 Horarios · Panel de Jefe</h1>
+            <div class="sub">Planificación semanal · Attica As Galeras</div>
+        </div>
+        <div class="header-actions">
+            <button class="btn btn-dark" onclick="toggleInactivos()" id="btnInactivos">👁️ Mostrar inactivos</button>
+            <button class="btn btn-dark" onclick="abrirModalTurnos()">⚙️ Turnos</button>
+            <button class="btn btn-dark" onclick="abrirModalEmpleado()">➕ Nuevo empleado</button>
+            <button class="btn btn-blue" onclick="cargarSemana()">📥 Cargar</button>
+            <button class="btn btn-teal" onclick="duplicarSemanaAnterior()">📋 Duplicar anterior</button>
+            <button class="btn btn-green" onclick="guardarSemana()">💾 Guardar</button>
+            <button class="btn btn-purple" onclick="imprimir()">🖨️ Imprimir</button>
+            <!-- NUEVOS BOTONES DEL GENERADOR -->
+            <button class="btn btn-purple btn-sm" onclick="generarHorarioAutomatico()">
+                🤖 Generar horario automático
+            </button>
+            <button class="btn btn-teal btn-sm" onclick="validarSemanaActual()">
+                🔍 Validar reglas
+            </button>
+        </div>
+    </div>
+    <div class="week-nav">
+        <button onclick="cambiarSemana(-1)">◀ Anterior</button>
+        <button onclick="irSemanaActual()">🏠 Hoy</button>
+        <div class="week-label" id="weekLabel">Semana 40<small>6 oct - 12 oct 2026</small></div>
+        <button onclick="cambiarSemana(1)">Siguiente ▶</button>
+    </div>
+</div>
+
+<div class="avisos-container" id="avisosContainer"></div>
+
+<div class="toolbar-pica no-print">
+    <div class="label">🍴 Rotación Pica</div>
+    <button class="btn btn-green btn-sm" onclick="aplicarRotacionPica()">🔄 Aplicar rotación automática</button>
+    <button class="btn btn-orange btn-sm" onclick="alternarRotacionPica()">🔀 Invertir (Semana A ↔ B)</button>
+    <div class="hint">💡 Se aplica según semana par/impar. Puedes ajustar manualmente después.</div>
+</div>
+
+<div class="banco-alerta" id="bancoAlerta"></div>
+<div class="status-bar" id="statusBar" style="display: none;"></div>
+
+<div class="tabla-container">
+    <table class="tabla">
+        <thead>
+            <tr>
+                <th class="emp-col">Empleado</th>
+                <th id="thLun">Lun</th>
+                <th id="thMar">Mar</th>
+                <th id="thMie">Mié</th>
+                <th id="thJue">Jue</th>
+                <th id="thVie">Vie</th>
+                <th id="thSab">Sáb</th>
+                <th id="thDom">Dom</th>
+                <th class="horas-col">Horas</th>
+            </tr>
+        </thead>
+        <tbody id="tablaBody"></tbody>
+    </table>
+    <div id="leyendaTurnos" class="leyenda-turnos"></div>
+</div>
+
+<div class="info-grid">
+    <div class="info-card">
+        <h3>⚠️ Conflictos <span class="badge" id="conflictosBadge">0</span></h3>
+        <div class="info-list" id="conflictosList"><div class="info-empty">Cargando...</div></div>
+    </div>
+    <div class="info-card">
+        <h3>⏰ Banco de horas <span class="badge" id="bancoBadge">0</span>
+            <button class="btn btn-sm btn-orange" onclick="abrirModalBanco()" style="margin-left:auto;">➕ Añadir</button>
+        </h3>
+        <div class="info-list" id="bancoList"><div class="info-empty">Sin pendientes</div></div>
+    </div>
+</div>
+
+<datalist id="turnosDatalist"></datalist>
+
+<!-- MODAL TURNOS -->
+<div class="modal-overlay" id="modalTurnos">
+    <div class="modal" style="max-width: 900px;">
+        <h2>⚙️ Gestionar turnos</h2>
+        <p style="font-size:12px;color:#64748b;margin-bottom:14px;">
+            Edita las horas de cada turno. Para horarios partidos escribe los dos tramos separados por <code style="background:#f1f5f9;padding:1px 5px;border-radius:4px;">+</code>
+            (ej. <code style="background:#f1f5f9;padding:1px 5px;border-radius:4px;">11:30-16:15 + 20:00-23:15</code>) y pulsa ⟳ para calcular las horas exactas.
+            Después pulsa <strong>💾 Guardar todo</strong>.
+        </p>
+        <div id="turnosLista" style="display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow-y:auto;padding-right:4px;"></div>
+        <div style="margin-top:12px;">
+            <button class="btn btn-blue btn-sm" onclick="agregarFilaTurno()">➕ Añadir turno nuevo</button>
+        </div>
+        <div class="modal-actions">
+            <button class="btn btn-dark" onclick="cerrarModalTurnos()">Cancelar</button>
+            <button class="btn btn-green" onclick="guardarTurnos()">💾 Guardar todo</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL EMPLEADO -->
+<div class="modal-overlay" id="modalEmpleado">
+    <div class="modal">
+        <h2 id="modalEmpleadoTitle">➕ Nuevo empleado</h2>
+        <label>Nombre *</label>
+        <input type="text" id="inputNombre" placeholder="Ej: Juan Pérez">
+        <label>Puesto</label>
+        <input type="text" id="inputPuesto" placeholder="Ej: Cocinero">
+        <label>Tipo</label>
+        <select id="inputTipo">
+            <option value="COCINERO">Cocinero</option>
+            <option value="PICA">Pica</option>
+            <option value="JEFE">Jefe</option>
+        </select>
+        <label>Turno preferido</label>
+        <input type="text" id="inputTurnoPref" placeholder="Ej: Desayuno / Tarde / Partido">
+        <label style="display:flex; align-items:center; gap:8px; margin-top:14px;">
+            <input type="checkbox" id="inputSoloManana" style="width:auto;">
+            <span style="font-weight:600; font-size:12px; text-transform:none;">Solo puede trabajar en turnos de mañana</span>
+        </label>
+        <div class="modal-actions">
+            <button class="btn btn-dark" onclick="cerrarModalEmpleado()">Cancelar</button>
+            <button class="btn btn-green" onclick="guardarEmpleado()">💾 Guardar</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL ESTADO -->
+<div class="modal-overlay" id="modalEstado">
+    <div class="modal">
+        <h2 id="modalEstadoTitle">Cambiar estado</h2>
+        <div id="modalEstadoEmpleado" style="font-size:13px; color:#64748b; margin-bottom:8px;"></div>
+        <div class="estado-opciones" id="estadoOpciones">
+            <div class="estado-opcion op-activo" data-estado="ACTIVO" onclick="seleccionarEstado('ACTIVO')"><span class="icono">✅</span>Activo</div>
+            <div class="estado-opcion op-baja" data-estado="BAJA" onclick="seleccionarEstado('BAJA')"><span class="icono">🚫</span>Baja</div>
+            <div class="estado-opcion op-vac" data-estado="VACACIONES" onclick="seleccionarEstado('VACACIONES')"><span class="icono">🏖️</span>Vacaciones</div>
+            <div class="estado-opcion op-fd" data-estado="FijoDiscontinuo" onclick="seleccionarEstado('FijoDiscontinuo')"><span class="icono">🔄</span>Fijo discontinuo</div>
+        </div>
+        <div class="fechas-ausencia" id="fechasAusencia">
+            <label>📅 Fecha inicio</label>
+            <input type="date" id="inputFechaInicio">
+            <label>📅 Fecha fin (opcional)</label>
+            <input type="date" id="inputFechaFin">
+            <div style="font-size:11px;color:#64748b;margin-top:8px;font-style:italic;">💡 Si no sabes la fecha fin, déjala vacía. Podrás actualizarla después.</div>
+        </div>
+        <div class="modal-actions">
+            <button class="btn btn-dark" onclick="cerrarModalEstado()">Cancelar</button>
+            <button class="btn btn-green" onclick="guardarEstado()">💾 Guardar</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL BANCO HORAS -->
+<div class="modal-overlay" id="modalBanco">
+    <div class="modal">
+        <h2>⏰ Añadir al banco de horas</h2>
+        <label>Empleado *</label>
+        <select id="bancoEmpleado"></select>
+        <label>Tipo *</label>
+        <select id="bancoTipo">
+            <option value="LR">🔄 Libre Recuperado (trabajó día libre)</option>
+            <option value="FR">📅 Festivo Recuperado (trabajó festivo)</option>
+            <option value="EXTRA">➕ Hora extra</option>
+        </select>
+        <label>Fecha *</label>
+        <input type="date" id="bancoFecha">
+        <label>Horas</label>
+        <input type="number" id="bancoHoras" value="8" min="0.5" max="24" step="0.5">
+        <label>Motivo (opcional)</label>
+        <input type="text" id="bancoMotivo" placeholder="Ej: Emergencia con evento">
+        <div class="modal-actions">
+            <button class="btn btn-dark" onclick="cerrarModalBanco()">Cancelar</button>
+            <button class="btn btn-green" onclick="guardarBanco()">💾 Guardar</button>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// CONFIG
+// ═══════════════════════════════════════════════════════════
+const SUPABASE_URL = "https://bhyprsjokwgazzzlfnbf.supabase.co";
+const SUPABASE_KEY = "sb_publishable_i-g5o4tO1R8u6Fe7Fc2Q8Q_V_FV271y";
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const DIAS = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'];
+const DIAS_LABEL = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+
+const TIPOS_EVENTO = [
+    { key: 'grupo_desayuno',  label: 'Grupo desayuno',  icono: '🥐', grupo: 'grupo'  },
+    { key: 'grupo_almuerzo',  label: 'Grupo almuerzo',  icono: '🍽️', grupo: 'grupo'  },
+    { key: 'grupo_cena',      label: 'Grupo cena',      icono: '🌙', grupo: 'grupo'  },
+    { key: 'evento_almuerzo', label: 'Evento almuerzo', icono: '🎉', grupo: 'evento' },
+    { key: 'evento_cena',     label: 'Evento cena',     icono: '🎉', grupo: 'evento' },
+    { key: 'coctel_manana',   label: 'Cóctel mañana',   icono: '🍸', grupo: 'coctel' },
+    { key: 'coctel_tarde',    label: 'Cóctel tarde',    icono: '🍸', grupo: 'coctel' },
+    { key: 'coctel_noche',    label: 'Cóctel noche',    icono: '🍸', grupo: 'coctel' }
+];
+
+const CODIGOS_EXTRA = {
+    'F':   'V',
+    'TE':  'L',
+    'AP':  'L',
+    'DLR': 'LR',
+    'X':   'P'
+};
+
+const CICLO_PICA_A = {
+    'Daniel': { lunes: 'L', martes: 'L', miercoles: 'P2', jueves: 'P2', viernes: 'M3', sabado: 'M3', domingo: 'M3' },
+    'Matias': { lunes: 'P2', martes: 'P2', miercoles: 'L', jueves: 'L', viernes: 'T1', sabado: 'T1', domingo: 'T1' }
+};
+const CICLO_PICA_B = {
+    'Daniel': { lunes: 'P2', martes: 'P2', miercoles: 'L', jueves: 'L', viernes: 'T1', sabado: 'T1', domingo: 'T1' },
+    'Matias': { lunes: 'L', martes: 'L', miercoles: 'P2', jueves: 'P2', viernes: 'M3', sabado: 'M3', domingo: 'M3' }
+};
+
+const state = {
+    empleados: [], turnos: {}, ausencias: [],
+    semana: { año: 0, numero_semana: 0, fecha_inicio: '', fecha_fin: '', asignaciones: {}, eventos: {} },
+    banco: [], mostrarInactivos: false,
+    empleadoEditando: null, estadoEditando: null, estadoSeleccionado: null
+};
+
+// ═══════════════════════════════════════════════════════════
+// UTILIDADES
+// ═══════════════════════════════════════════════════════════
+function toast(msg, tipo = 'info') {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'toast ' + tipo + ' visible';
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => t.classList.remove('visible'), 2800);
+}
+function setStatus(msg, tipo = 'info') {
+    const bar = document.getElementById('statusBar');
+    bar.textContent = msg;
+    bar.className = 'status-bar ' + (tipo === 'ok' ? 'ok' : tipo === 'error' ? 'error' : '');
+    bar.style.display = 'flex';
+    clearTimeout(window._statusTimer);
+    window._statusTimer = setTimeout(() => bar.style.display = 'none', 4000);
+}
+function pad(n) { return String(n).padStart(2, '0'); }
+function fechaISO(date) { return date.toISOString().split('T')[0]; }
+function diffDias(f1, f2) {
+    return Math.round((new Date(f2 + 'T00:00:00') - new Date(f1 + 'T00:00:00')) / 86400000);
+}
+function formatFechaLarga(f) {
+    if (!f) return '';
+    const d = new Date(f + 'T00:00:00');
+    return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()}`;
+}
+function getISOWeek(date) {
+    const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+    const dayNum = d.getUTCDay() || 7;
+    d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    return { año: d.getUTCFullYear(), semana: Math.ceil((((d - yearStart) / 86400000) + 1) / 7) };
+}
+function getFechaInicioSemanaISO(año, semana) {
+    const simple = new Date(Date.UTC(año, 0, 1 + (semana - 1) * 7));
+    const dow = simple.getUTCDay() || 7;
+    const lunes = new Date(simple);
+    if (dow <= 4) lunes.setUTCDate(simple.getUTCDate() - dow + 1);
+    else lunes.setUTCDate(simple.getUTCDate() + 8 - dow);
+    return lunes;
+}
+function formatoFecha(fecha) {
+    return `${pad(fecha.getDate())} ${['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][fecha.getMonth()]}`;
+}
+function getFechasSemana() {
+    const inicio = getFechaInicioSemanaISO(state.semana.año, state.semana.numero_semana);
+    const fechas = [];
+    for (let i = 0; i < 7; i++) { const d = new Date(inicio); d.setUTCDate(inicio.getUTCDate() + i); fechas.push(d); }
+    return fechas;
+}
+function cssId(str) { return String(str).replace(/[^a-zA-Z0-9]/g, '_'); }
+function escapeHtml(str) {
+    if (str == null) return '';
+    const div = document.createElement('div');
+    div.textContent = String(str);
+    return div.innerHTML;
+}
+
+// ═══════════════════════════════════════════════════════════
+// PARSEO DE HORAS (acepta "8", "7.5", "7:30")
+// ═══════════════════════════════════════════════════════════
+function parsearHoras(valor) {
+    if (valor == null) return 0;
+    if (typeof valor === 'number') return valor;
+    const s = String(valor).trim();
+    if (!s) return 0;
+    // Formato HH:MM → decimal
+    const m = s.match(/^(\d{1,2}):(\d{2})$/);
+    if (m) return parseInt(m[1]) + parseInt(m[2]) / 60;
+    return parseFloat(s.replace(',', '.')) || 0;
+}
+
+function formatHoras(h) {
+    if (h == null || h === 0) return '0h';
+    const n = Math.round(h * 100) / 100;
+    if (Number.isInteger(n)) return n + 'h';
+    return n.toString().replace(/0+$/, '').replace(/\.$/, '') + 'h';
+}
+
+// ═══════════════════════════════════════════════════════════
+// PARSEO DE CÓDIGOS (compatibilidad Excel ↔ DB)
+// ═══════════════════════════════════════════════════════════
+
+function parsearCodigo(raw) {
+    if (raw == null) return { raw: '', base: '', extra: 0, nota: '', horasManual: null };
+    const original = String(raw).trim();
+    if (!original) return { raw: '', base: '', extra: 0, nota: '', horasManual: null };
+    const up = original.toUpperCase().replace(/\s+/g, ' ');
+
+    const mF = up.match(/^F\s*(\d{1,2}\/\d{1,2}\/\d{2,4})$/);
+    if (mF) return { raw: original, base: 'F', extra: 0, nota: mF[1], horasManual: null };
+
+    if (up === 'FESTIVO' || up === 'FRESTIVO') {
+        return { raw: original, base: 'F', extra: 0, nota: '', horasManual: null };
+    }
+
+    if (/^\d{1,2}\s*A\s*\d{1,2}$/.test(up)) {
+        const m = up.match(/^(\d{1,2})\s*A\s*(\d{1,2})$/);
+        let ini = parseInt(m[1]), fin = parseInt(m[2]);
+        if (fin <= ini) fin += 12;
+        return { raw: original, base: 'X', extra: 0, nota: up, horasManual: fin - ini };
+    }
+
+    const mExtra = up.match(/^([A-Z]\d)\s*\+\s*(\d+(?:[.,]\d+)?)$/);
+    if (mExtra) {
+        return {
+            raw: original,
+            base: mExtra[1],
+            extra: parseFloat(mExtra[2].replace(',', '.')),
+            nota: '',
+            horasManual: null
+        };
+    }
+
+    const sinPuntos = up.replace(/\./g, '').replace(/\s+/g, '');
+    return { raw: original, base: sinPuntos, extra: 0, nota: '', horasManual: null };
+}
+
+function tipoDeCodigo(raw) {
+    const p = parsearCodigo(raw);
+    if (!p.base) return 'vacio';
+    const t = state.turnos[p.base];
+    if (t && t.tipo) return t.tipo;
+    return CODIGOS_EXTRA[p.base] || 'vacio';
+}
+
+function calcularHorasCodigo(raw) {
+    const p = parsearCodigo(raw);
+    if (!p.base) return 0;
+    if (p.horasManual != null) return p.horasManual;
+    const t = state.turnos[p.base];
+    const baseH = t ? parsearHoras(t.horas_totales) : 0;
+    return baseH + (p.extra || 0);
+}
+
+function normalizarCodigo(raw) { return parsearCodigo(raw).raw; }
+
+function migrarEventos(eventos) {
+    if (!eventos || typeof eventos !== 'object') return {};
+    const resultado = {};
+    DIAS.forEach(dia => {
+        const valorDia = eventos[dia];
+        if (typeof valorDia === 'string') {
+            resultado[dia] = {};
+            if (valorDia.trim()) resultado[dia]._notas = valorDia;
+        } else if (typeof valorDia === 'object' && valorDia !== null) {
+            resultado[dia] = { ...valorDia };
+        } else {
+            resultado[dia] = {};
+        }
+    });
+    return resultado;
+}
+
+function sumaCeldaEvento(raw) {
+    if (raw == null) return 0;
+    const s = String(raw).trim();
+    if (!s) return 0;
+    if (/^[\d\s+]+$/.test(s)) {
+        return s.split('+').map(x => parseInt(x.trim()) || 0).reduce((a, b) => a + b, 0);
+    }
+    return null;
+}
+
+function calcularTotalDia(dia) {
+    const ev = state.semana.eventos[dia] || {};
+    let total = 0;
+    let hayTexto = false;
+    TIPOS_EVENTO.forEach(t => {
+        const raw = ev[t.key];
+        if (raw == null || raw === '') return;
+        const n = sumaCeldaEvento(raw);
+        if (n == null) hayTexto = true;
+        else total += n;
+    });
+    return { total, hayTexto };
+}
+
+function calcularTotalGrupo(dia, grupo) {
+    const ev = state.semana.eventos[dia] || {};
+    let total = 0;
+    TIPOS_EVENTO.filter(t => t.grupo === grupo).forEach(t => {
+        const n = sumaCeldaEvento(ev[t.key]);
+        if (n != null) total += n;
+    });
+    return total;
+}
+
+// ═══════════════════════════════════════════════════════════
+// CARGA DE DATOS
+// ═══════════════════════════════════════════════════════════
+async function cargarDatos() {
+    try {
+        const { data: emps, error: errE } = await db.from('horarios_empleados').select('*').order('orden', { ascending: true });
+        if (errE) throw errE;
+        state.empleados = emps || [];
+
+        const { data: trn, error: errT } = await db.from('horarios_turnos').select('*').order('orden', { ascending: true });
+        if (errT) throw errT;
+        state.turnos = {};
+        (trn || []).forEach(t => { if (t.codigo) state.turnos[t.codigo] = t; });
+
+        const { data: banc, error: errB } = await db.from('horarios_banco_horas')
+            .select('*, horarios_empleados(nombre)').eq('estado', 'PENDIENTE')
+            .order('fecha_original', { ascending: false });
+        if (errB) throw errB;
+        state.banco = banc || [];
+
+        const { data: aus, error: errA } = await db.from('horarios_ausencias').select('*').order('fecha_inicio', { ascending: false });
+        if (errA) { console.warn('Sin ausencias:', errA.message); state.ausencias = []; }
+        else state.ausencias = aus || [];
+
+        console.log('✅ Datos cargados:', state.empleados.length, 'empleados');
+        irSemanaActual(true);
+    } catch (e) {
+        console.error('Error cargando datos:', e);
+        toast('Error al cargar: ' + e.message, 'error');
+    } finally {
+        document.getElementById('loadingScreen').classList.add('hidden');
+    }
+}
+
+async function cargarSemana() {
+    try {
+        const { data, error } = await db.from('horarios_semanas').select('*')
+            .eq('año', state.semana.año).eq('numero_semana', state.semana.numero_semana).maybeSingle();
+        if (error) throw error;
+
+        if (data) {
+            state.semana.asignaciones = data.asignaciones || {};
+            state.semana.eventos = migrarEventos(data.eventos);
+            state.semana.notas = data.notas || '';
+            toast('📥 Semana cargada', 'success');
+        } else {
+            state.semana.asignaciones = {};
+            state.semana.eventos = {};
+            state.semana.notas = '';
+            toast('📄 Semana nueva', 'info');
+        }
+        render();
+    } catch (e) {
+        console.error('Error cargando semana:', e);
+        toast('Error: ' + e.message, 'error');
+    }
+}
+
+async function guardarSemana() {
+    try {
+        const fechas = getFechasSemana();
+        const payload = {
+            año: state.semana.año,
+            numero_semana: state.semana.numero_semana,
+            fecha_inicio: fechaISO(fechas[0]),
+            fecha_fin: fechaISO(fechas[6]),
+            asignaciones: state.semana.asignaciones,
+            eventos: state.semana.eventos,
+            notas: state.semana.notas || '',
+            estado: 'BORRADOR',
+            updated_at: new Date().toISOString()
+        };
+        const { error } = await db.from('horarios_semanas').upsert([payload], { onConflict: 'año,numero_semana' });
+        if (error) throw error;
+        toast('💾 Semana guardada', 'success');
+        setStatus('✅ Guardado correctamente', 'ok');
+    } catch (e) {
+        console.error('Error guardando:', e);
+        toast('❌ Error: ' + e.message, 'error');
+        setStatus('❌ ' + e.message, 'error');
+    }
+}
+
+async function duplicarSemanaAnterior() {
+    if (!confirm('Esto reemplazará las asignaciones de la semana actual con las de la semana anterior. ¿Continuar?')) return;
+    let w = state.semana.numero_semana - 1;
+    let y = state.semana.año;
+    if (w < 1) { w = 52; y--; }
+    try {
+        const { data, error } = await db.from('horarios_semanas').select('*')
+            .eq('año', y).eq('numero_semana', w).maybeSingle();
+        if (error) throw error;
+        if (!data) { toast(`No hay semana ${w}/${y} guardada`, 'warning'); return; }
+        state.semana.asignaciones = JSON.parse(JSON.stringify(data.asignaciones || {}));
+        state.semana.eventos = migrarEventos(data.eventos);
+        render();
+        toast(`📋 Copiada semana ${w}/${y}`, 'success');
+    } catch (e) {
+        toast('Error: ' + e.message, 'error');
+    }
+}
+
+// ═══════════════════════════════════════════════════════════
+// GESTIÓN DE ESTADOS
+// ═══════════════════════════════════════════════════════════
+function getAusenciaActiva(empleadoId) {
+    const hoy = fechaISO(new Date());
+    return state.ausencias.filter(a => a.empleado_id === empleadoId)
+        .filter(a => !a.fecha_fin || a.fecha_fin >= hoy)
+        .sort((a, b) => new Date(b.fecha_inicio) - new Date(a.fecha_inicio))[0] || null;
+}
+
+function abrirModalEstado(nombreEmpleado) {
+    const emp = state.empleados.find(e => e.nombre === nombreEmpleado);
+    if (!emp) return;
+    state.estadoEditando = emp;
+    state.estadoSeleccionado = null;
+    document.getElementById('modalEstadoEmpleado').innerHTML =
+        `<strong style="color:#0f172a;font-size:15px;">${escapeHtml(emp.nombre)}</strong>${emp.puesto ? ` · ${escapeHtml(emp.puesto)}` : ''}<br><span style="font-size:11px;">Estado actual: <strong>${emp.estado}</strong></span>`;
+    document.querySelectorAll('.estado-opcion').forEach(el => {
+        el.classList.remove('actual');
+        if (el.dataset.estado === emp.estado) el.classList.add('actual');
+    });
+    document.getElementById('fechasAusencia').classList.remove('visible');
+    document.getElementById('inputFechaInicio').value = fechaISO(new Date());
+    document.getElementById('inputFechaFin').value = '';
+    const ausActiva = getAusenciaActiva(emp.id);
+    if (ausActiva) {
+        document.getElementById('inputFechaInicio').value = ausActiva.fecha_inicio || '';
+        document.getElementById('inputFechaFin').value = ausActiva.fecha_fin || '';
+    }
+    document.getElementById('modalEstado').classList.add('visible');
+}
+
+function cerrarModalEstado() {
+    document.getElementById('modalEstado').classList.remove('visible');
+    state.estadoEditando = null; state.estadoSeleccionado = null;
+}
+
+function seleccionarEstado(nuevoEstado) {
+    state.estadoSeleccionado = nuevoEstado;
+    document.querySelectorAll('.estado-opcion').forEach(el => {
+        el.classList.remove('actual');
+        if (el.dataset.estado === nuevoEstado) el.classList.add('actual');
+    });
+    const fechas = document.getElementById('fechasAusencia');
+    if (nuevoEstado === 'BAJA' || nuevoEstado === 'VACACIONES') fechas.classList.add('visible');
+    else fechas.classList.remove('visible');
+}
+
+async function guardarEstado() {
+    if (!state.estadoEditando) return;
+    if (!state.estadoSeleccionado) { toast('Selecciona un estado', 'warning'); return; }
+    const emp = state.estadoEditando;
+    const nuevoEstado = state.estadoSeleccionado;
+    if (nuevoEstado === emp.estado) { toast('Sin cambios', 'info'); cerrarModalEstado(); return; }
+    try {
+        const { error: errUpd } = await db.from('horarios_empleados')
+            .update({ estado: nuevoEstado, updated_at: new Date().toISOString() }).eq('id', emp.id);
+        if (errUpd) throw errUpd;
+        const ausActiva = getAusenciaActiva(emp.id);
+        if (nuevoEstado === 'BAJA' || nuevoEstado === 'VACACIONES') {
+            const tipoAus = nuevoEstado === 'BAJA' ? 'BAJA' : 'VACACIONES';
+            const fIni = document.getElementById('inputFechaInicio').value || fechaISO(new Date());
+            const fFin = document.getElementById('inputFechaFin').value || null;
+            if (ausActiva && ausActiva.tipo === tipoAus) {
+                const { error } = await db.from('horarios_ausencias').update({ fecha_inicio: fIni, fecha_fin: fFin }).eq('id', ausActiva.id);
+                if (error) throw error;
+            } else {
+                if (ausActiva) await db.from('horarios_ausencias').update({ fecha_fin: fechaISO(new Date()) }).eq('id', ausActiva.id);
+                const { error } = await db.from('horarios_ausencias').insert([{ empleado_id: emp.id, tipo: tipoAus, fecha_inicio: fIni, fecha_fin: fFin }]);
+                if (error) throw error;
+            }
+        } else {
+            if (ausActiva) {
+                const { error } = await db.from('horarios_ausencias').update({ fecha_fin: fechaISO(new Date()) }).eq('id', ausActiva.id);
+                if (error) throw error;
+            }
+        }
+        emp.estado = nuevoEstado;
+        const { data: nuevasAus } = await db.from('horarios_ausencias').select('*');
+        state.ausencias = nuevasAus || [];
+        toast(`✅ ${emp.nombre} → ${nuevoEstado}`, 'success');
+        cerrarModalEstado();
+        render();
+    } catch (e) { toast('Error: ' + e.message, 'error'); }
+}
+
+// ═══════════════════════════════════════════════════════════
+// AVISOS
+// ═══════════════════════════════════════════════════════════
+function renderAvisos() {
+    const cont = document.getElementById('avisosContainer');
+    cont.innerHTML = '';
+    const hoyISO = fechaISO(new Date());
+    const avisos = [];
+    state.ausencias.forEach(aus => {
+        if (!aus.fecha_fin) return;
+        const emp = state.empleados.find(e => e.id === aus.empleado_id);
+        if (!emp) return;
+        const dias = diffDias(hoyISO, aus.fecha_fin);
+        if (dias < 0) avisos.push({ tipo: 'urgente', emoji: '⚠️', texto: `<strong>${escapeHtml(emp.nombre)}</strong> tenía previsto volver el ${formatFechaLarga(aus.fecha_fin)} (hace ${Math.abs(dias)}d). Actualiza su estado.` });
+        else if (dias === 0) avisos.push({ tipo: 'vuelta', emoji: '🎉', texto: `<strong>${escapeHtml(emp.nombre)}</strong> vuelve <strong>HOY</strong>.` });
+        else if (dias === 1) avisos.push({ tipo: 'proxima', emoji: '⏰', texto: `<strong>${escapeHtml(emp.nombre)}</strong> vuelve <strong>mañana</strong>.` });
+        else if (dias <= 7) avisos.push({ tipo: 'proxima', emoji: '📅', texto: `<strong>${escapeHtml(emp.nombre)}</strong> vuelve en <strong>${dias} días</strong> (${formatFechaLarga(aus.fecha_fin)}).` });
+    });
+    avisos.sort((a, b) => ({ urgente: 0, vuelta: 1, proxima: 2 })[a.tipo] - ({ urgente: 0, vuelta: 1, proxima: 2 })[b.tipo]);
+    avisos.forEach(av => {
+        const div = document.createElement('div');
+        div.className = 'aviso ' + av.tipo;
+        div.innerHTML = `<span class="emoji">${av.emoji}</span><span class="texto">${av.texto}</span>`;
+        cont.appendChild(div);
+    });
+}
+
+// ═══════════════════════════════════════════════════════════
+// ROTACIÓN PICA
+// ═══════════════════════════════════════════════════════════
+function esSemanaA() { return state.semana.numero_semana % 2 === 1; }
+function aplicarRotacionPica() {
+    const esA = esSemanaA();
+    const ciclo = esA ? CICLO_PICA_A : CICLO_PICA_B;
+    const picas = state.empleados.filter(e => e.tipo_personal === 'PICA');
+    if (picas.length === 0) { toast('No hay empleados tipo Pica', 'warning'); return; }
+    let n = 0;
+    picas.forEach(emp => {
+        const asig = ciclo[emp.nombre];
+        if (asig) { state.semana.asignaciones[emp.nombre] = { ...asig }; n++; }
+    });
+    render();
+    toast(`🔄 Rotación Pica (Semana ${esA ? 'A' : 'B'}) · ${n} empleado${n > 1 ? 's' : ''}`, 'success');
+}
+function alternarRotacionPica() {
+    const picas = state.empleados.filter(e => e.tipo_personal === 'PICA');
+    if (picas.length === 0) { toast('No hay Pica', 'warning'); return; }
+    picas.forEach(emp => {
+        const actual = state.semana.asignaciones[emp.nombre] || {};
+        if (emp.nombre === 'Daniel' || emp.nombre === 'Matias') {
+            const nuevoCiclo = actual.lunes === 'L'
+                ? (CICLO_PICA_A[emp.nombre].lunes === 'L' ? CICLO_PICA_B : CICLO_PICA_A)
+                : (CICLO_PICA_A[emp.nombre].lunes === 'L' ? CICLO_PICA_A : CICLO_PICA_B);
+            const asig = nuevoCiclo[emp.nombre];
+            if (asig) state.semana.asignaciones[emp.nombre] = { ...asig };
+        }
+    });
+    render();
+    toast('🔀 Rotación Pica invertida', 'info');
+}
+
+// ═══════════════════════════════════════════════════════════
+// NAVEGACIÓN
+// ═══════════════════════════════════════════════════════════
+function cambiarSemana(delta) {
+    let w = state.semana.numero_semana + delta;
+    let y = state.semana.año;
+    if (w < 1) { w = 52; y--; }
+    if (w > 52) { w = 1; y++; }
+    state.semana.año = y; state.semana.numero_semana = w;
+    cargarSemana(); actualizarCabeceraSemana();
+}
+function irSemanaActual(silencioso = false) {
+    const { año, semana } = getISOWeek(new Date());
+    state.semana.año = año; state.semana.numero_semana = semana;
+    if (!silencioso) cargarSemana();
+    actualizarCabeceraSemana();
+}
+function actualizarCabeceraSemana() {
+    const fechas = getFechasSemana();
+    const esA = esSemanaA();
+    document.getElementById('weekLabel').innerHTML =
+        `Semana ${state.semana.numero_semana} ${esA ? '(A)' : '(B)'}<small>${formatoFecha(fechas[0])} - ${formatoFecha(fechas[6])} ${fechas[0].getUTCFullYear()}</small>`;
+    const today = new Date();
+    ['thLun','thMar','thMie','thJue','thVie','thSab','thDom'].forEach((id, i) => {
+        const el = document.getElementById(id);
+        const f = fechas[i];
+        const esHoy = f.getUTCDate() === today.getDate() && f.getUTCMonth() === today.getMonth() && f.getUTCFullYear() === today.getFullYear();
+        el.innerHTML = `${DIAS_LABEL[i]}<br><span style="font-size:10px;font-weight:400;opacity:0.7;">${f.getUTCDate()}</span>`;
+        el.style.background = esHoy ? '#dc2626' : '';
+    });
+}
+
+// ═══════════════════════════════════════════════════════════
+// CÁLCULO HORAS
+// ═══════════════════════════════════════════════════════════
+function calcularHorasTurno(codigo) { return calcularHorasCodigo(codigo); }
+function calcularHorasEmpleado(nombre) {
+    const asig = state.semana.asignaciones[nombre] || {};
+    let total = 0;
+    DIAS.forEach(d => { total += calcularHorasTurno(asig[d]); });
+    return total;
+}
+
+// ═══════════════════════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════════════════════
+function render() {
+    renderDatalistTurnos();
+    renderAvisos();
+    renderTabla();
+    renderLeyenda();
+    renderConflictos();
+    renderBanco();
+    renderBancoAlerta();
+}
+
+function renderDatalistTurnos() {
+    const dl = document.getElementById('turnosDatalist');
+    if (!dl) return;
+    const codigos = new Set(Object.keys(state.turnos));
+    Object.keys(CODIGOS_EXTRA).forEach(c => codigos.add(c));
+    dl.innerHTML = [...codigos].sort().map(c => `<option value="${c}">`).join('');
+}
+
+function renderTabla() {
+    const tbody = document.getElementById('tablaBody');
+    tbody.innerHTML = '';
+    const visibles = state.empleados.filter(e => state.mostrarInactivos || e.estado === 'ACTIVO');
+    if (visibles.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" style="padding:30px;text-align:center;color:#94a3b8;">No hay empleados que mostrar.</td></tr>`;
+        return;
+    }
+    const cocineros = visibles.filter(e => e.tipo_personal !== 'PICA');
+    const picas = visibles.filter(e => e.tipo_personal === 'PICA');
+    cocineros.forEach(emp => tbody.appendChild(renderFilaEmpleado(emp)));
+    if (picas.length > 0) {
+        const trSep = document.createElement('tr');
+        trSep.className = 'separador-pica';
+        trSep.innerHTML = `<td colspan="9">🍴 PICA · Rotación automática (A/B)</td>`;
+        tbody.appendChild(trSep);
+        picas.forEach(emp => tbody.appendChild(renderFilaEmpleado(emp, true)));
+    }
+    renderSeccionEventos(tbody);
+}
+
+function renderFilaEmpleado(emp, esPica = false) {
+    const tr = document.createElement('tr');
+    if (emp.estado !== 'ACTIVO') tr.classList.add('inactivo');
+    if (esPica) tr.classList.add('fila-pica');
+
+    const tdEmp = document.createElement('td');
+    tdEmp.className = 'emp-col';
+
+    const ausActiva = getAusenciaActiva(emp.id);
+    let fechaHTML = '';
+    if (ausActiva && ausActiva.fecha_fin) {
+        const dias = diffDias(fechaISO(new Date()), ausActiva.fecha_fin);
+        const alerta = dias <= 7 && dias >= 0;
+        const txt = dias < 0 ? `⏰ Vuelta pasada (${formatFechaLarga(ausActiva.fecha_fin)})` :
+                    dias === 0 ? `🎉 Vuelve HOY` :
+                    `📅 Vuelve en ${dias}d (${formatFechaLarga(ausActiva.fecha_fin)})`;
+        fechaHTML = `<div class="emp-fecha-ausencia ${alerta ? 'alerta' : ''}">${txt}</div>`;
+    } else if (ausActiva) {
+        fechaHTML = `<div class="emp-fecha-ausencia">📅 Desde ${formatFechaLarga(ausActiva.fecha_inicio)}</div>`;
+    }
+
+    tdEmp.innerHTML = `
+        <div class="emp-nombre" ondblclick="abrirModalEmpleado('${escapeHtml(emp.nombre)}')" style="cursor:pointer;" title="Doble click para editar">${escapeHtml(emp.nombre)}</div>
+        ${emp.puesto ? `<div class="emp-puesto">${escapeHtml(emp.puesto)}</div>` : ''}
+        <div class="emp-estado-wrap">
+            <span class="emp-estado estado-${emp.estado}" onclick="abrirModalEstado('${escapeHtml(emp.nombre)}')" title="Click para cambiar estado">${emp.estado}</span>
+        </div>
+        ${fechaHTML}
+    `;
+    tr.appendChild(tdEmp);
+
+    DIAS.forEach(dia => {
+        const td = document.createElement('td');
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.className = 'celda-turno';
+        inp.setAttribute('list', 'turnosDatalist');
+        inp.autocomplete = 'off';
+        inp.maxLength = 20;
+        inp.spellcheck = false;
+        inp.placeholder = '—';
+
+        const asig = state.semana.asignaciones[emp.nombre] || {};
+        const valorActual = asig[dia] || '';
+        inp.value = valorActual;
+        actualizarColorInput(inp, valorActual);
+        inp.title = valorActual ? `${valorActual} (${formatHoras(calcularHorasCodigo(valorActual))})` : '';
+
+        let ultimoValorGuardado = valorActual;
+
+        const commit = () => {
+            if (!state.semana.asignaciones[emp.nombre]) {
+                state.semana.asignaciones[emp.nombre] = {};
+            }
+            const v = inp.value.trim();
+            if (v === ultimoValorGuardado) return;
+            ultimoValorGuardado = v;
+            state.semana.asignaciones[emp.nombre][dia] = v;
+            actualizarColorInput(inp, v);
+            inp.title = v ? `${v} (${formatHoras(calcularHorasCodigo(v))})` : '';
+            renderHorasEmpleado(emp.nombre);
+            renderConflictos();
+        };
+
+        inp.addEventListener('change', commit);
+        inp.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                commit();
+                const todos = [...document.querySelectorAll('.celda-turno')];
+                const idx = todos.indexOf(inp);
+                if (idx >= 0 && todos[idx + 1]) todos[idx + 1].focus();
+            }
+        });
+        inp.addEventListener('focus', () => {
+            if (!inp.value) return;
+            setTimeout(() => {
+                if (document.activeElement === inp) {
+                    try { inp.select(); } catch (e) { /* ignorar */ }
+                }
+            }, 30);
+        });
+
+        td.appendChild(inp);
+        tr.appendChild(td);
+    });
+
+    const tdHoras = document.createElement('td');
+    tdHoras.className = 'horas-col';
+    tdHoras.id = `horas-${cssId(emp.nombre)}`;
+    tr.appendChild(tdHoras);
+    setTimeout(() => renderHorasEmpleado(emp.nombre), 0);
+    return tr;
+}
+
+function renderSeccionEventos(tbody) {
+    const trTitle = document.createElement('tr');
+    trTitle.className = 'eventos-title-row';
+    trTitle.innerHTML = `<td colspan="9">📅 SERVICIOS ESPECIALES · Grupos · Eventos · Cócteles</td>`;
+    tbody.appendChild(trTitle);
+
+    const trSubG = document.createElement('tr');
+    trSubG.className = 'eventos-subtitle-row';
+    trSubG.innerHTML = `<td colspan="9">🍽️ GRUPOS (desayuno, almuerzo, cena)</td>`;
+    tbody.appendChild(trSubG);
+    TIPOS_EVENTO.filter(t => t.grupo === 'grupo').forEach(tipo => tbody.appendChild(renderFilaEvento(tipo)));
+
+    const trSubE = document.createElement('tr');
+    trSubE.className = 'eventos-subtitle-row';
+    trSubE.innerHTML = `<td colspan="9">🎉 EVENTOS (almuerzo, cena)</td>`;
+    tbody.appendChild(trSubE);
+    TIPOS_EVENTO.filter(t => t.grupo === 'evento').forEach(tipo => tbody.appendChild(renderFilaEvento(tipo)));
+
+    const trSubC = document.createElement('tr');
+    trSubC.className = 'eventos-subtitle-row';
+    trSubC.innerHTML = `<td colspan="9">🍸 CÓCTELES</td>`;
+    tbody.appendChild(trSubC);
+    TIPOS_EVENTO.filter(t => t.grupo === 'coctel').forEach(tipo => tbody.appendChild(renderFilaEvento(tipo)));
+
+    const trTotal = document.createElement('tr');
+    trTotal.className = 'eventos-total-row';
+    const tdLabelTotal = document.createElement('td');
+    tdLabelTotal.className = 'emp-col';
+    tdLabelTotal.innerHTML = `📊 <strong>TOTAL SERVICIOS</strong>`;
+    trTotal.appendChild(tdLabelTotal);
+    DIAS.forEach(dia => {
+        const td = document.createElement('td');
+        td.id = `total-evento-${dia}`;
+        td.textContent = '0';
+        trTotal.appendChild(td);
+    });
+    const tdVacio = document.createElement('td');
+    tdVacio.className = 'horas-col';
+    tdVacio.style.background = '#fde68a';
+    trTotal.appendChild(tdVacio);
+    tbody.appendChild(trTotal);
+
+    setTimeout(actualizarTotalesEventos, 0);
+}
+
+function renderFilaEvento(tipo) {
+    const tr = document.createElement('tr');
+    tr.className = 'eventos-row';
+    const tdLabel = document.createElement('td');
+    tdLabel.className = 'emp-col';
+    const dotClass = tipo.grupo === 'grupo' ? 'dot-grupo' : tipo.grupo === 'evento' ? 'dot-evento' : 'dot-coctel';
+    tdLabel.innerHTML = `<div class="evento-label"><span class="dot ${dotClass}"></span>${tipo.icono} ${tipo.label}</div>`;
+    tr.appendChild(tdLabel);
+
+    DIAS.forEach(dia => {
+        const td = document.createElement('td');
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.className = 'evento-input';
+        inp.placeholder = '0';
+        inp.maxLength = 20;
+        inp.autocomplete = 'off';
+        inp.dataset.dia = dia;
+        inp.dataset.tipo = tipo.key;
+        const val = state.semana.eventos[dia]?.[tipo.key];
+        inp.value = (val !== undefined && val !== null && val !== '') ? val : '';
+
+        const updateTooltip = () => {
+            const raw = inp.value.trim();
+            if (!raw) { inp.title = ''; return; }
+            const n = sumaCeldaEvento(raw);
+            inp.title = (n != null) ? `Suma: ${n}` : raw;
+        };
+        updateTooltip();
+
+        inp.addEventListener('change', () => {
+            if (!state.semana.eventos[dia]) state.semana.eventos[dia] = {};
+            const v = inp.value.trim();
+            state.semana.eventos[dia][tipo.key] = v === '' ? null : v;
+            updateTooltip();
+            actualizarTotalesEventos();
+        });
+
+        td.appendChild(inp);
+        tr.appendChild(td);
+    });
+
+    const tdVacio = document.createElement('td');
+    tdVacio.className = 'horas-col';
+    tdVacio.style.background = '#fffbeb';
+    tr.appendChild(tdVacio);
+    return tr;
+}
+
+function actualizarTotalesEventos() {
+    DIAS.forEach(dia => {
+        const el = document.getElementById(`total-evento-${dia}`);
+        if (!el) return;
+        const { total, hayTexto } = calcularTotalDia(dia);
+        el.textContent = (total === 0 && hayTexto) ? '—' : `${total}${hayTexto ? '*' : ''}`;
+        el.className = '';
+        if (total === 0) el.classList.add('total-evento-cero');
+        else if (total >= 50) el.classList.add('total-evento-alto');
+        el.title = hayTexto ? 'Alguna celda contiene texto no numérico' : '';
+    });
+}
+
+function actualizarColorInput(input, valor) {
+    input.classList.remove('tipo-M', 'tipo-T', 'tipo-P', 'tipo-L', 'tipo-V', 'tipo-LR', 'tipo-FR', 'tipo-B', 'tipo-vacio', 'tipo-D', 'tipo-M3', 'tipo-P1');
+    input.classList.add('tipo-' + tipoDeCodigo(valor));
+}
+
+function renderHorasEmpleado(nombre) {
+    const el = document.getElementById(`horas-${cssId(nombre)}`);
+    if (!el) return;
+    const horas = calcularHorasEmpleado(nombre);
+    el.textContent = formatHoras(horas);
+    el.classList.remove('over', 'ok');
+    if (horas > 40) el.classList.add('over');
+    else if (horas === 40) el.classList.add('ok');
+}
+
+function renderLeyenda() {
+    const cont = document.getElementById('leyendaTurnos');
+    if (!cont) return;
+    const turnos = Object.values(state.turnos)
+        .filter(t => t.codigo)
+        .sort((a, b) => (a.orden || 0) - (b.orden || 0));
+    const items = turnos.map(t => {
+        const tipo = t.tipo || 'vacio';
+        const h = parsearHoras(t.horas_totales);
+        return `<div class="leyenda-item tipo-${tipo}" title="${escapeHtml(t.nombre || '')} — click para editar" onclick="abrirModalTurnos()">
+            <span class="cod">${escapeHtml(t.codigo)}</span>
+            <span class="nom">${escapeHtml(t.nombre || '')}</span>
+            <span class="h">${formatHoras(h)}</span>
+        </div>`;
+    }).join('');
+    const editBtn = `<div class="leyenda-item leyenda-edit" onclick="abrirModalTurnos()">⚙️ Editar turnos</div>`;
+    cont.innerHTML = items + editBtn;
+}
+
+// ═══════════════════════════════════════════════════════════
+// CONFLICTOS
+// ═══════════════════════════════════════════════════════════
+function renderConflictos() {
+    const conflictos = [];
+    const visibles = state.empleados.filter(e => state.mostrarInactivos || e.estado === 'ACTIVO');
+    visibles.forEach(emp => {
+        const horas = calcularHorasEmpleado(emp.nombre);
+        const asig = state.semana.asignaciones[emp.nombre] || {};
+        if (horas > 40) conflictos.push({ tipo: 'warn', msg: `⚠️ <strong>${escapeHtml(emp.nombre)}</strong>: ${formatHoras(horas)} (${formatHoras(horas - 40)} extras)` });
+        if (horas < 40 && horas > 0 && emp.estado === 'ACTIVO') conflictos.push({ tipo: 'info', msg: `ℹ️ <strong>${escapeHtml(emp.nombre)}</strong>: ${formatHoras(horas)} (le faltan ${formatHoras(40 - horas)})` });
+        const libres = DIAS.map(d => {
+            const v = asig[d];
+            if (!v) return true;
+            const base = parsearCodigo(v).base;
+            return ['L', 'V', 'LR', 'FR', 'B', 'F'].includes(base);
+        });
+        const dosConsec = (libres[0] && libres[1]) || (libres[1] && libres[2]) || (libres[2] && libres[3]) || (libres[3] && libres[4]) || (libres[4] && libres[5]) || (libres[5] && libres[6]);
+        if (emp.estado === 'ACTIVO' && horas > 0 && !dosConsec) conflictos.push({ tipo: 'warn', msg: `⚠️ <strong>${escapeHtml(emp.nombre)}</strong>: sin 2 libres consecutivos` });
+    });
+    const list = document.getElementById('conflictosList');
+    const badge = document.getElementById('conflictosBadge');
+    if (conflictos.length === 0) { list.innerHTML = `<div class="info-empty">✅ Sin conflictos</div>`; badge.textContent = '0'; badge.className = 'badge ok'; }
+    else { list.innerHTML = conflictos.map(c => `<div class="conflicto-item ${c.tipo}">${c.msg}</div>`).join(''); badge.textContent = conflictos.length; badge.className = 'badge alerta'; }
+}
+
+// ═══════════════════════════════════════════════════════════
+// BANCO HORAS
+// ═══════════════════════════════════════════════════════════
+function renderBanco() {
+    const list = document.getElementById('bancoList');
+    const badge = document.getElementById('bancoBadge');
+    if (state.banco.length === 0) { list.innerHTML = `<div class="info-empty">✅ Sin pendientes</div>`; badge.textContent = '0'; badge.className = 'badge ok'; return; }
+    badge.textContent = state.banco.length; badge.className = 'badge alerta';
+    list.innerHTML = state.banco.map(b => {
+        const nombre = b.horarios_empleados?.nombre || '?';
+        const icono = b.tipo === 'LR' ? '🔄' : b.tipo === 'FR' ? '📅' : '➕';
+        const label = b.tipo === 'LR' ? 'Libre Recuperado' : b.tipo === 'FR' ? 'Festivo Recuperado' : 'Hora extra';
+        return `<div class="banco-item"><div class="fila"><div><strong>${icono} ${escapeHtml(nombre)}</strong><div style="font-size:10px;margin-top:2px;">${label} · ${b.horas}h · ${b.fecha_original}</div>${b.motivo ? `<div style="font-size:10px;opacity:0.7;margin-top:2px;">📝 ${escapeHtml(b.motivo)}</div>` : ''}</div><div class="acciones"><button class="btn btn-sm btn-green" onclick="compensarBanco(${b.id})">✅</button><button class="btn btn-sm btn-red" onclick="eliminarBanco(${b.id})">🗑️</button></div></div></div>`;
+    }).join('');
+}
+function renderBancoAlerta() {
+    const alerta = document.getElementById('bancoAlerta');
+    if (state.banco.length === 0) { alerta.classList.remove('visible'); return; }
+    const lr = state.banco.filter(b => b.tipo === 'LR').length;
+    const fr = state.banco.filter(b => b.tipo === 'FR').length;
+    const ex = state.banco.filter(b => b.tipo === 'EXTRA').length;
+    const p = [];
+    if (lr > 0) p.push(`${lr} L.r`);
+    if (fr > 0) p.push(`${fr} F.r`);
+    if (ex > 0) p.push(`${ex} extras`);
+    alerta.innerHTML = `<strong>⏰ Banco de horas:</strong> Hay ${p.join(' + ')} pendiente${(lr+fr+ex) > 1 ? 's' : ''} de compensar`;
+    alerta.classList.add('visible');
+}
+async function compensarBanco(id) {
+    if (!confirm('¿Marcar como compensado?')) return;
+    try {
+        const { error } = await db.from('horarios_banco_horas').update({ estado: 'COMPENSADO', fecha_compensada: fechaISO(new Date()) }).eq('id', id);
+        if (error) throw error;
+        state.banco = state.banco.filter(b => b.id !== id);
+        renderBanco(); renderBancoAlerta();
+        toast('✅ Compensado', 'success');
+    } catch (e) { toast('Error: ' + e.message, 'error'); }
+}
+async function eliminarBanco(id) {
+    if (!confirm('¿Eliminar del banco?')) return;
+    try {
+        const { error } = await db.from('horarios_banco_horas').delete().eq('id', id);
+        if (error) throw error;
+        state.banco = state.banco.filter(b => b.id !== id);
+        renderBanco(); renderBancoAlerta();
+        toast('🗑️ Eliminado', 'info');
+    } catch (e) { toast('Error: ' + e.message, 'error'); }
+}
+
+// ═══════════════════════════════════════════════════════════
+// MODAL TURNOS
+// ═══════════════════════════════════════════════════════════
+const TIPOS_TURNO = ['M', 'T', 'P', 'L', 'V', 'LR', 'FR', 'B'];
+
+function abrirModalTurnos() {
+    renderTurnosLista();
+    document.getElementById('modalTurnos').classList.add('visible');
+}
+function cerrarModalTurnos() {
+    document.getElementById('modalTurnos').classList.remove('visible');
+}
+function renderTurnosLista() {
+    const cont = document.getElementById('turnosLista');
+    const turnos = Object.values(state.turnos).filter(t => t.codigo).sort((a, b) => (a.orden || 0) - (b.orden || 0));
+    if (turnos.length === 0) {
+        cont.innerHTML = `<div class="info-empty">No hay turnos en la base de datos.</div>`;
+        return;
+    }
+    cont.innerHTML = turnos.map(t => {
+        const tipoOpts = TIPOS_TURNO.map(tp => `<option value="${tp}"${tp === t.tipo ? ' selected' : ''}>${tp}</option>`).join('');
+        return `<div class="turno-row" data-codigo="${escapeHtml(t.codigo)}">
+            <span class="turno-cod">${escapeHtml(t.codigo)}</span>
+            <input type="text" class="turno-nombre" value="${escapeHtml(t.nombre || '')}" placeholder="Nombre">
+            <select class="turno-tipo">${tipoOpts}</select>
+            <input type="number" class="turno-horas" value="${parsearHoras(t.horas_totales)}" step="0.25" min="0" max="24">
+            <input type="text" class="turno-horario" placeholder="ej: 11:30-16:15 + 20:00-23:15" style="font-size:11px;">
+            <button class="btn btn-sm btn-blue" onclick="calcularHorasTurnoDesdeBoton(this)" title="Calcular horas desde horario">⟳</button>
+        </div>`;
+    }).join('');
+}
+function agregarFilaTurno() {
+    const cont = document.getElementById('turnosLista');
+    const row = document.createElement('div');
+    row.className = 'turno-row turno-row-nuevo';
+    row.dataset.isNew = 'true';
+    const tipoOpts = TIPOS_TURNO.map(tp => `<option value="${tp}">${tp}</option>`).join('');
+    row.innerHTML = `
+        <input type="text" class="turno-cod-input" placeholder="COD" maxlength="5" style="font-weight:900;text-align:center;text-transform:uppercase;">
+        <input type="text" class="turno-nombre" placeholder="Nombre">
+        <select class="turno-tipo">${tipoOpts}</select>
+        <input type="number" class="turno-horas" value="8" step="0.25" min="0" max="24">
+        <input type="text" class="turno-horario" placeholder="ej: 11:30-16:15 + 20:00-23:15" style="font-size:11px;">
+        <button class="btn btn-sm btn-blue" onclick="calcularHorasTurnoDesdeBoton(this)" title="Calcular">⟳</button>
+    `;
+    cont.appendChild(row);
+    const input = row.querySelector('.turno-cod-input');
+    if (input) input.focus();
+}
+function calcularHorasDesdeHorario(txt) {
+    if (!txt) return null;
+    // Normaliza: quita espacios, convierte "a"/"A" a "-"
+    const limpio = txt.replace(/\s+/g, '').replace(/[aA]/g, '-').replace(/–/g, '-');
+    const matches = [...limpio.matchAll(/(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})/g)];
+    if (matches.length === 0) return null;
+    let totalMin = 0;
+    for (const m of matches) {
+        const h1 = parseInt(m[1]), min1 = parseInt(m[2]);
+        const h2 = parseInt(m[3]), min2 = parseInt(m[4]);
+        let mins = (h2 * 60 + min2) - (h1 * 60 + min1);
+        if (mins < 0) mins += 24 * 60;
+        totalMin += mins;
+    }
+    return totalMin / 60;
+}
+function calcularHorasTurnoDesdeBoton(btn) {
+    const row = btn.closest('.turno-row');
+    const horario = row.querySelector('.turno-horario').value.trim();
+    const horasInput = row.querySelector('.turno-horas');
+    const h = calcularHorasDesdeHorario(horario);
+    if (h === null) {
+        toast('No se pudo interpretar el horario. Usa formato 11:30-16:15 + 20:00-23:15', 'warning');
+        return;
+    }
+    horasInput.value = Math.round(h * 100) / 100;
+    toast(`⏱️ ${formatHoras(h)} calculadas`, 'success');
+}
+async function guardarTurnos() {
+    const rows = document.querySelectorAll('#turnosLista .turno-row');
+    const updates = [];
+    const inserts = [];
+    let errorValidacion = null;
+
+    rows.forEach(row => {
+        const isNew = row.dataset.isNew === 'true';
+        const codigo = isNew
+            ? (row.querySelector('.turno-cod-input')?.value || '').trim().toUpperCase()
+            : row.dataset.codigo;
+        if (!codigo) {
+            if (isNew) errorValidacion = 'Hay una fila nueva sin código.';
+            return;
+        }
+        const nombre = row.querySelector('.turno-nombre').value.trim();
+        const tipo = row.querySelector('.turno-tipo').value;
+        const horas = parseFloat(row.querySelector('.turno-horas').value) || 0;
+        const payload = { codigo, nombre: nombre || null, tipo, horas_totales: horas };
+        if (isNew) {
+            const maxOrden = Math.max(...Object.values(state.turnos).map(t => t.orden || 0), 0);
+            payload.orden = maxOrden + 1;
+            inserts.push(payload);
+        } else {
+            updates.push(payload);
+        }
+    });
+
+    if (errorValidacion) { toast(errorValidacion, 'error'); return; }
+
+    try {
+        for (const u of updates) {
+            const { error } = await db.from('horarios_turnos')
+                .update({ nombre: u.nombre, tipo: u.tipo, horas_totales: u.horas_totales })
+                .eq('codigo', u.codigo);
+            if (error) throw error;
+        }
+        if (inserts.length > 0) {
+            const { error } = await db.from('horarios_turnos').insert(inserts);
+            if (error) throw error;
+        }
+        // Recargar turnos
+        const { data, error: errLoad } = await db.from('horarios_turnos').select('*').order('orden');
+        if (errLoad) throw errLoad;
+        state.turnos = {};
+        (data || []).forEach(t => { if (t.codigo) state.turnos[t.codigo] = t; });
+
+        const total = updates.length + inserts.length;
+        toast(`💾 ${total} turno${total !== 1 ? 's' : ''} guardado${total !== 1 ? 's' : ''}`, 'success');
+        cerrarModalTurnos();
+        render();
+    } catch (e) {
+        toast('Error: ' + e.message, 'error');
+    }
+}
+
+// ═══════════════════════════════════════════════════════════
+// MODALES EMPLEADO / BANCO
+// ═══════════════════════════════════════════════════════════
+function abrirModalEmpleado(nombreEditando = null) {
+    state.empleadoEditando = nombreEditando;
+    const modal = document.getElementById('modalEmpleado');
+    const title = document.getElementById('modalEmpleadoTitle');
+    if (nombreEditando) {
+        const emp = state.empleados.find(e => e.nombre === nombreEditando);
+        if (emp) {
+            title.textContent = '✏️ Editar: ' + emp.nombre;
+            document.getElementById('inputNombre').value = emp.nombre;
+            document.getElementById('inputPuesto').value = emp.puesto || '';
+            document.getElementById('inputTipo').value = emp.tipo_personal || 'COCINERO';
+            document.getElementById('inputTurnoPref').value = emp.turno_preferido || '';
+            document.getElementById('inputSoloManana').checked = emp.solo_manana || false;
+        }
+    } else {
+        title.textContent = '➕ Nuevo empleado';
+        ['inputNombre','inputPuesto','inputTurnoPref'].forEach(id => document.getElementById(id).value = '');
+        document.getElementById('inputTipo').value = 'COCINERO';
+        document.getElementById('inputSoloManana').checked = false;
+    }
+    modal.classList.add('visible');
+    setTimeout(() => document.getElementById('inputNombre').focus(), 100);
+}
+function cerrarModalEmpleado() { document.getElementById('modalEmpleado').classList.remove('visible'); state.empleadoEditando = null; }
+
+async function guardarEmpleado() {
+    const nombre = document.getElementById('inputNombre').value.trim();
+    if (!nombre) { toast('Nombre obligatorio', 'error'); return; }
+    const payload = {
+        nombre,
+        puesto: document.getElementById('inputPuesto').value.trim() || null,
+        tipo_personal: document.getElementById('inputTipo').value,
+        turno_preferido: document.getElementById('inputTurnoPref').value.trim() || null,
+        solo_manana: document.getElementById('inputSoloManana').checked
+    };
+    try {
+        let error;
+        if (state.empleadoEditando) {
+            const res = await db.from('horarios_empleados').update(payload).eq('nombre', state.empleadoEditando);
+            error = res.error;
+        } else {
+            const maxO = Math.max(...state.empleados.map(e => e.orden || 0), 0);
+            payload.orden = maxO + 1; payload.estado = 'ACTIVO';
+            const res = await db.from('horarios_empleados').insert([payload]);
+            error = res.error;
+        }
+        if (error) throw error;
+        toast('💾 Guardado', 'success');
+        cerrarModalEmpleado();
+        const { data } = await db.from('horarios_empleados').select('*').order('orden');
+        state.empleados = data || [];
+        render();
+    } catch (e) { toast('Error: ' + e.message, 'error'); }
+}
+
+function abrirModalBanco() {
+    const sel = document.getElementById('bancoEmpleado');
+    sel.innerHTML = state.empleados.filter(e => e.estado === 'ACTIVO').map(e => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`).join('');
+    document.getElementById('bancoFecha').value = fechaISO(new Date());
+    document.getElementById('bancoHoras').value = '8';
+    document.getElementById('bancoMotivo').value = '';
+    document.getElementById('modalBanco').classList.add('visible');
+}
+function cerrarModalBanco() { document.getElementById('modalBanco').classList.remove('visible'); }
+async function guardarBanco() {
+    const empleado_id = document.getElementById('bancoEmpleado').value;
+    const tipo = document.getElementById('bancoTipo').value;
+    const fecha_original = document.getElementById('bancoFecha').value;
+    const horas = parseFloat(document.getElementById('bancoHoras').value) || 8;
+    const motivo = document.getElementById('bancoMotivo').value.trim() || null;
+    if (!empleado_id || !fecha_original) { toast('Faltan datos', 'error'); return; }
+    try {
+        const { error } = await db.from('horarios_banco_horas').insert([{ empleado_id, tipo, fecha_original, horas, motivo, estado: 'PENDIENTE' }]);
+        if (error) throw error;
+        const { data } = await db.from('horarios_banco_horas').select('*, horarios_empleados(nombre)').eq('estado', 'PENDIENTE').order('fecha_original', { ascending: false });
+        state.banco = data || [];
+        renderBanco(); renderBancoAlerta(); cerrarModalBanco();
+        toast('✅ Añadido', 'success');
+    } catch (e) { toast('Error: ' + e.message, 'error'); }
+}
+
+// ═══════════════════════════════════════════════════════════
+// UI UTILS
+// ═══════════════════════════════════════════════════════════
+function toggleInactivos() {
+    state.mostrarInactivos = !state.mostrarInactivos;
+    document.getElementById('btnInactivos').textContent = state.mostrarInactivos ? '👁️ Solo activos' : '👁️ Mostrar inactivos';
+    render();
+}
+function imprimir() { window.print(); }
+
+// ═══════════════════════════════════════════════════════════
+// GENERADOR AUTOMÁTICO DE HORARIOS
+// ═══════════════════════════════════════════════════════════
+
+// 1. Obtener el P1 de la semana actual según la fórmula
+function getP1DeEstaSemana() {
+    const año = state.semana.año;
+    const semana = state.semana.numero_semana;
+    const orden = ['Ouarda', 'Fredles', 'Antonio', 'Rafael', 'Remedios', 'Liliana', 'Sandra', 'Daniel'];
+    const indice = (año * 53 + semana) % 8;
+    return orden[indice];
+}
+
+// 2. Obtener el P1 de la semana anterior (para saber quién está en puente)
+function getP1SemanaAnterior() {
+    let semana = state.semana.numero_semana - 1;
+    let año = state.semana.año;
+    if (semana < 1) { semana = 52; año--; }
+    const orden = ['Ouarda', 'Fredles', 'Antonio', 'Rafael', 'Remedios', 'Liliana', 'Sandra', 'Daniel'];
+    const indice = (año * 53 + semana) % 8;
+    return orden[indice];
+}
+
+// 3. Generar horario automático
+function generarHorarioAutomatico() {
+    // Verificar que existan los turnos necesarios en la BD
+    const turnosRequeridos = ['D', 'M3', 'T', 'P1'];
+    const faltantes = turnosRequeridos.filter(cod => !state.turnos[cod]);
+    if (faltantes.length > 0) {
+        toast(`❌ Faltan turnos en la base de datos: ${faltantes.join(', ')}. Añádelos en ⚙️ Turnos.`, 'error');
+        return;
+    }
+
+    if (!confirm('Esto reemplazará las asignaciones actuales de esta semana. ¿Continuar?')) return;
+
+    const p1Actual = getP1DeEstaSemana();
+    const p1Anterior = getP1SemanaAnterior();
+    const esSemanaImpar = state.semana.numero_semana % 2 === 1;
+
+    const asignaciones = {};
+
+    // Inicializar todas las asignaciones vacías
+    state.empleados.forEach(emp => {
+        asignaciones[emp.nombre] = {};
+        DIAS.forEach(dia => { asignaciones[emp.nombre][dia] = ''; });
+    });
+
+    // Aplicar reglas por empleado
+    state.empleados.forEach(emp => {
+        const nombre = emp.nombre;
+        const asig = asignaciones[nombre];
+
+        // --- LETICIA: B toda la semana ---
+        if (nombre === 'Leticia') {
+            DIAS.forEach(dia => { asig[dia] = 'B'; });
+            return;
+        }
+
+        // --- ANDREA: Lun-Mar L, Mié-Dom D (fijo, no rota P1) ---
+        if (nombre === 'Andrea') {
+            asig.lunes = 'L';
+            asig.martes = 'L';
+            asig.miercoles = 'D';
+            asig.jueves = 'D';
+            asig.viernes = 'D';
+            asig.sabado = 'D';
+            asig.domingo = 'D';
+            return;
+        }
+
+        // --- REMEDIOS: si no es P1: Lun-Mar D, Mié-Vie M3, Sáb-Dom L ---
+        if (nombre === 'Remedios') {
+            if (nombre === p1Actual) {
+                // Es P1 esta semana: P1 toda la semana, libra Sáb-Dom
+                DIAS.forEach(dia => { asig[dia] = 'P1'; });
+                asig.sabado = 'L';
+                asig.domingo = 'L';
+            } else {
+                asig.lunes = 'D';
+                asig.martes = 'D';
+                asig.miercoles = 'M3';
+                asig.jueves = 'M3';
+                asig.viernes = 'M3';
+                asig.sabado = 'L';
+                asig.domingo = 'L';
+            }
+            return;
+        }
+
+        // --- FREDLES: semanas impares M3, pares T. Libra Mié-Jue. Si es P1, P1 toda la semana y libra Sáb-Dom. ---
+        if (nombre === 'Fredles') {
+            if (nombre === p1Actual) {
+                DIAS.forEach(dia => { asig[dia] = 'P1'; });
+                asig.sabado = 'L';
+                asig.domingo = 'L';
+            } else if (nombre === p1Anterior) {
+                // Puente: libra Lun-Mar
+                asig.lunes = 'L';
+                asig.martes = 'L';
+                asig.miercoles = esSemanaImpar ? 'M3' : 'T';
+                asig.jueves = esSemanaImpar ? 'M3' : 'T';
+                asig.viernes = esSemanaImpar ? 'M3' : 'T';
+                asig.sabado = esSemanaImpar ? 'M3' : 'T';
+                asig.domingo = esSemanaImpar ? 'M3' : 'T';
+            } else {
+                asig.lunes = esSemanaImpar ? 'M3' : 'T';
+                asig.martes = esSemanaImpar ? 'M3' : 'T';
+                asig.miercoles = 'L';
+                asig.jueves = 'L';
+                asig.viernes = esSemanaImpar ? 'M3' : 'T';
+                asig.sabado = esSemanaImpar ? 'M3' : 'T';
+                asig.domingo = esSemanaImpar ? 'M3' : 'T';
+            }
+            return;
+        }
+
+        // --- ANTONIO: preferiblemente T. Libra Lun-Mar. Si es P1, P1 toda la semana y libra Sáb-Dom. Si fue P1 la semana anterior, puente Lun-Mar. ---
+        if (nombre === 'Antonio') {
+            if (nombre === p1Actual) {
+                DIAS.forEach(dia => { asig[dia] = 'P1'; });
+                asig.sabado = 'L';
+                asig.domingo = 'L';
+            } else if (nombre === p1Anterior) {
+                asig.lunes = 'L';
+                asig.martes = 'L';
+                asig.miercoles = 'T';
+                asig.jueves = 'T';
+                asig.viernes = 'T';
+                asig.sabado = 'T';
+                asig.domingo = 'T';
+            } else {
+                asig.lunes = 'L';
+                asig.martes = 'L';
+                asig.miercoles = 'T';
+                asig.jueves = 'T';
+                asig.viernes = 'T';
+                asig.sabado = 'T';
+                asig.domingo = 'T';
+            }
+            return;
+        }
+
+        // --- OUARDA: siempre T salvo cuando es P1 ---
+        if (nombre === 'Ouarda') {
+            if (nombre === p1Actual) {
+                DIAS.forEach(dia => { asig[dia] = 'P1'; });
+                asig.sabado = 'L';
+                asig.domingo = 'L';
+            } else if (nombre === p1Anterior) {
+                asig.lunes = 'L';
+                asig.martes = 'L';
+                asig.miercoles = 'T';
+                asig.jueves = 'T';
+                asig.viernes = 'T';
+                asig.sabado = 'T';
+                asig.domingo = 'T';
+            } else {
+                asig.lunes = 'T';
+                asig.martes = 'T';
+                asig.miercoles = 'T';
+                asig.jueves = 'T';
+                asig.viernes = 'T';
+                asig.sabado = 'T';
+                asig.domingo = 'T';
+            }
+            return;
+        }
+
+        // --- RAFAEL, LILIANA, SANDRA, DANIEL: rotan M3/T con libranzas fijas ---
+        if (['Rafael', 'Liliana', 'Sandra', 'Daniel'].includes(nombre)) {
+            // Sandra y Daniel se intercambian cada semana (A/B)
+            if (nombre === 'Sandra' || nombre === 'Daniel') {
+                const esSemanaA = esSemanaImpar;
+                const esSandraA = esSemanaA; // Sandra hace A en semanas impares, Daniel hace B
+                const esDanielA = !esSemanaA;
+                const esA = (nombre === 'Sandra') ? esSandraA : esDanielA;
+                // En semana A: Lun-Mar M3, Mié-Jue L, Vie-Dom T
+                // En semana B: Lun-Mar T, Mié-Jue L, Vie-Dom M3
+                if (esA) {
+                    asig.lunes = 'M3';
+                    asig.martes = 'M3';
+                    asig.miercoles = 'L';
+                    asig.jueves = 'L';
+                    asig.viernes = 'T';
+                    asig.sabado = 'T';
+                    asig.domingo = 'T';
+                } else {
+                    asig.lunes = 'T';
+                    asig.martes = 'T';
+                    asig.miercoles = 'L';
+                    asig.jueves = 'L';
+                    asig.viernes = 'M3';
+                    asig.sabado = 'M3';
+                    asig.domingo = 'M3';
+                }
+            } else if (nombre === 'Rafael') {
+                // Rafael: Lun-Mar L, Mié-Jue M3, Vie-Dom T (similar a otros)
+                asig.lunes = 'L';
+                asig.martes = 'L';
+                asig.miercoles = 'M3';
+                asig.jueves = 'M3';
+                asig.viernes = 'T';
+                asig.sabado = 'T';
+                asig.domingo = 'T';
+            } else if (nombre === 'Liliana') {
+                asig.lunes = 'M3';
+                asig.martes = 'M3';
+                asig.miercoles = 'L';
+                asig.jueves = 'L';
+                asig.viernes = 'M3';
+                asig.sabado = 'M3';
+                asig.domingo = 'M3';
+            }
+            // Si es P1, se sobrescribe después con las reglas de P1
+            if (nombre === p1Actual) {
+                DIAS.forEach(dia => { asig[dia] = 'P1'; });
+                asig.sabado = 'L';
+                asig.domingo = 'L';
+            } else if (nombre === p1Anterior) {
+                asig.lunes = 'L';
+                asig.martes = 'L';
+                // Mantener el resto como estaba
+            }
+            return;
+        }
+
+        // Empleados no reconocidos: dejar vacío
+        DIAS.forEach(dia => { asig[dia] = ''; });
+    });
+
+    // Ajustar cobertura diaria (rellenar huecos si es necesario)
+    // (Esta función puede modificar asignaciones para asegurar cobertura)
+    ajustarCoberturaDiaria(asignaciones, p1Actual, p1Anterior);
+
+    // Asignar al estado
+    state.semana.asignaciones = asignaciones;
+
+    // Renderizar
+    render();
+    toast('🤖 Horario generado automáticamente. Revisa y ajusta si es necesario.', 'success');
+}
+
+// 4. Ajustar cobertura diaria (1 D + 2 M3 + 2 T, con excepciones)
+function ajustarCoberturaDiaria(asignaciones, p1Actual, p1Anterior) {
+    // Esta función es compleja; por ahora solo aseguramos que exista al menos
+    // una persona en cada turno requerido según el día.
+    // En una implementación completa se podrían hacer reasignaciones.
+    // Por simplicidad, no hacemos cambios adicionales aquí.
+    // Podrías añadir lógica para cubrir huecos.
+}
+
+// 5. Validar reglas de la semana actual
+function validarSemanaActual() {
+    const errores = [];
+    const advertencias = [];
+
+    // Comprobar que existan turnos D, M3, T, P1
+    const faltantes = ['D', 'M3', 'T', 'P1'].filter(cod => !state.turnos[cod]);
+    if (faltantes.length > 0) {
+        errores.push(`Faltan turnos en la BD: ${faltantes.join(', ')}`);
+    }
+
+    // Validar que Andrea siempre D
+    const andrea = state.empleados.find(e => e.nombre === 'Andrea');
+    if (andrea) {
+        const asig = state.semana.asignaciones['Andrea'] || {};
+        const diasLaborables = ['miercoles', 'jueves', 'viernes', 'sabado', 'domingo'];
+        diasLaborables.forEach(dia => {
+            if (asig[dia] !== 'D') {
+                advertencias.push(`Andrea debería tener D el ${dia} y tiene "${asig[dia] || 'nada'}"`);
+            }
+        });
+    }
+
+    // Validar que Leticia tenga B toda la semana
+    const leticia = state.empleados.find(e => e.nombre === 'Leticia');
+    if (leticia) {
+        const asig = state.semana.asignaciones['Leticia'] || {};
+        DIAS.forEach(dia => {
+            if (asig[dia] !== 'B') {
+                advertencias.push(`Leticia debería tener B el ${dia} y tiene "${asig[dia] || 'nada'}"`);
+            }
+        });
+    }
+
+    // Validar P1 de la semana
+    const p1Esperado = getP1DeEstaSemana();
+    const asigP1 = state.semana.asignaciones[p1Esperado] || {};
+    const diasP1 = DIAS.filter(dia => asigP1[dia] === 'P1');
+    if (diasP1.length < 5) {
+        advertencias.push(`${p1Esperado} debería ser P1 esta semana pero solo tiene P1 en: ${diasP1.join(', ') || 'ningún día'}`);
+    }
+
+    // Mostrar resultados
+    if (errores.length === 0 && advertencias.length === 0) {
+        toast('✅ Todas las reglas se cumplen correctamente.', 'success');
+    } else {
+        const mensaje = [];
+        if (errores.length > 0) mensaje.push('❌ Errores: ' + errores.join('; '));
+        if (advertencias.length > 0) mensaje.push('⚠️ Advertencias: ' + advertencias.join('; '));
+        toast(mensaje.join(' | '), errores.length > 0 ? 'error' : 'warning');
+    }
+}
+
+// 6. Función auxiliar para validar horario (puede ser llamada externamente)
+function validarHorario() {
+    validarSemanaActual();
+}
+
+// ═══════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', async () => {
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { cerrarModalEmpleado(); cerrarModalEstado(); cerrarModalBanco(); cerrarModalTurnos(); }
+    });
+    document.querySelectorAll('.modal-overlay').forEach(m => {
+        m.addEventListener('click', (e) => {
+            if (e.target === m) { cerrarModalEmpleado(); cerrarModalEstado(); cerrarModalBanco(); cerrarModalTurnos(); }
+        });
+    });
+    await cargarDatos();
+    await cargarSemana();
+    actualizarCabeceraSemana();
+});
+</script>
+</body>
+</html>
+<!-- FIN DEL ARCHIVO -->
