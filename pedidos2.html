@@ -1534,7 +1534,10 @@
         function obtenerEtiquetasHoyLocal() {
             const todas = obtenerEtiquetasLocales();
             const hoy = new Date().toISOString().split('T')[0];
-            return todas.filter(e => { const fecha = e.fecha_registro || e.fecha || ''; return fecha.includes(hoy); });
+            return todas.filter(e => {
+                const fecha = e.fecha_registro || e.fecha || '';
+                return fecha.includes(hoy);
+            });
         }
 
         async function actualizarContadorEtiquetas() {
@@ -1542,7 +1545,9 @@
                 const localesHoy = obtenerEtiquetasHoyLocal();
                 document.getElementById('total-etiquetas-dia').textContent = localesHoy.length;
                 await cargarListaEtiquetas();
-            } catch (error) { document.getElementById('total-etiquetas-dia').textContent = '?'; }
+            } catch (error) {
+                document.getElementById('total-etiquetas-dia').textContent = '?';
+            }
         }
 
         async function cargarListaEtiquetas() {
@@ -1569,16 +1574,23 @@
                         </div>
                     `;
                 });
-                if (etiquetasHoy.length > 20) html += `<div class="text-center text-slate-400 text-xs py-2">... y ${etiquetasHoy.length - 20} más</div>`;
+                if (etiquetasHoy.length > 20) {
+                    html += `<div class="text-center text-slate-400 text-xs py-2">... y ${etiquetasHoy.length - 20} más</div>`;
+                }
                 container.innerHTML = html;
-            } catch (error) { container.innerHTML = `<div class="text-center text-red-500 py-4 text-sm">Error</div>`; }
+            } catch (error) {
+                container.innerHTML = `<div class="text-center text-red-500 py-4 text-sm">Error</div>`;
+            }
         }
 
         function limpiarEtiquetasLocalesHoy() {
             try {
                 const todas = obtenerEtiquetasLocales();
                 const hoy = new Date().toISOString().split('T')[0];
-                const filtradas = todas.filter(e => { const fecha = e.fecha_registro || e.fecha || ''; return !fecha.includes(hoy); });
+                const filtradas = todas.filter(e => {
+                    const fecha = e.fecha_registro || e.fecha || '';
+                    return !fecha.includes(hoy);
+                });
                 localStorage.setItem('fredware_etiquetas_locales', JSON.stringify(filtradas));
                 return true;
             } catch (error) { return false; }
@@ -1595,7 +1607,8 @@
                     fecha_registro: etiqueta.fecha_registro || new Date().toISOString(),
                     proveedor: etiqueta.proveedor || 'S/P',
                     cantidad: etiqueta.cantidad || 1,
-                    sync_supabase: true, sync_local: true
+                    sync_supabase: true,
+                    sync_local: true
                 });
                 if (error) return false;
                 let locales = obtenerEtiquetasLocales();
@@ -1607,4 +1620,229 @@
 
         async function guardarEtiquetasSupabase() {
             const btn = document.querySelector(".btn-guardar-supabase");
-            const textoOriginal =
+            const textoOriginal = btn ? btn.innerHTML : '☁️ Guardar en Supabase';
+            try {
+                if (btn) { btn.innerHTML = '<span class="spinner"></span> Guardando...'; btn.disabled = true; }
+                const etiquetasLocales = obtenerEtiquetasLocales();
+                const noSincronizadas = etiquetasLocales.filter(e => !e.sync_supabase);
+                if (noSincronizadas.length === 0) {
+                    lanzarToast('✅ Todas sincronizadas', 'success');
+                    if (btn) { btn.innerHTML = textoOriginal; btn.disabled = false; }
+                    return;
+                }
+                let sincronizadas = 0;
+                for (let etiqueta of noSincronizadas) {
+                    const exito = await guardarEtiquetaSupabase(etiqueta);
+                    if (exito) sincronizadas++;
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                }
+                lanzarToast(`✅ ${sincronizadas} guardadas`, 'success');
+            } catch (error) {
+                lanzarToast('Error', 'error');
+            } finally {
+                if (btn) { btn.innerHTML = textoOriginal; btn.disabled = false; }
+            }
+        }
+
+        async function sincronizarEtiquetasConSupabase() {
+            const etiquetasLocales = obtenerEtiquetasLocales();
+            const noSincronizadas = etiquetasLocales.filter(e => !e.sync_supabase);
+            if (noSincronizadas.length === 0) {
+                lanzarToast('✅ Todas sincronizadas', 'success');
+                return;
+            }
+            Swal.fire({
+                title: '☁️ Sincronizar',
+                text: `${noSincronizadas.length} pendientes`,
+                icon: 'info',
+                showCancelButton: true,
+                confirmButtonColor: '#3b82f6',
+                confirmButtonText: 'Sincronizar',
+                cancelButtonText: 'Cancelar'
+            }).then(async (result) => {
+                if (result.isConfirmed) {
+                    let sincronizadas = 0, fallidas = 0;
+                    for (let etiqueta of noSincronizadas) {
+                        const exito = await guardarEtiquetaSupabase(etiqueta);
+                        if (exito) sincronizadas++; else fallidas++;
+                        await new Promise(resolve => setTimeout(resolve, 100));
+                    }
+                    Swal.fire({ title: '✅ Completado', html: `OK: ${sincronizadas} / Fallos: ${fallidas}`, icon: 'success' });
+                    await actualizarContadorEtiquetas();
+                }
+            });
+        }
+
+        async function verificarSincronizacionEtiquetas() {
+            const locales = obtenerEtiquetasLocales();
+            const noSync = locales.filter(e => !e.sync_supabase);
+            const total = locales.length;
+            const hoy = obtenerEtiquetasHoyLocal().length;
+            let html = `
+                <div class="text-left">
+                    <p>📦 Total local: ${total}</p>
+                    <p>📅 Hoy: ${hoy}</p>
+                    <p>☁️ Sync: ${total - noSync.length}</p>
+                    ${noSync.length > 0 ? `<p class="text-amber-600">⚠️ Pendientes: ${noSync.length}</p>` : '<p class="text-emerald-600">✅ Todo OK</p>'}
+                </div>
+            `;
+            Swal.fire({
+                title: '📊 Estado',
+                html: html,
+                icon: noSync.length > 0 ? 'warning' : 'success',
+                showCancelButton: noSync.length > 0,
+                confirmButtonColor: '#3b82f6',
+                confirmButtonText: noSync.length > 0 ? 'Sincronizar' : 'Aceptar',
+                cancelButtonText: 'Cancelar'
+            }).then((result) => {
+                if (result.isConfirmed && noSync.length > 0) sincronizarEtiquetasConSupabase();
+            });
+        }
+
+        async function imprimirResumenDia() {
+            const btn = document.querySelector(".btn-resumen");
+            const textoOriginal = btn ? btn.innerHTML : '🖨️ Imprimir';
+            try {
+                if (btn) { btn.innerHTML = '<span class="spinner"></span> ...'; btn.disabled = true; }
+                const response = await fetch(`${API_URL}/api/etiquetas/imprimir_resumen`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' }
+                });
+                const data = await response.json();
+                if (response.ok) {
+                    lanzarToast(`✅ ${data.message || 'Impreso'}`);
+                    await actualizarContadorEtiquetas();
+                } else {
+                    lanzarToast(data.message || 'Sin etiquetas', 'warning');
+                }
+            } catch (error) {
+                lanzarToast('Error al imprimir', 'error');
+            } finally {
+                if (btn) { btn.innerHTML = textoOriginal; btn.disabled = false; }
+            }
+        }
+
+        function limpiarEtiquetasDia() {
+            const etiquetasHoy = obtenerEtiquetasHoyLocal();
+            if (etiquetasHoy.length === 0) { lanzarToast('Nada que limpiar', 'warning'); return; }
+            Swal.fire({
+                title: '¿Limpiar etiquetas?',
+                text: `${etiquetasHoy.length} de hoy`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#ef4444',
+                confirmButtonText: 'Sí',
+                cancelButtonText: 'No'
+            }).then(async (result) => {
+                if (result.isConfirmed) {
+                    limpiarEtiquetasLocalesHoy();
+                    lanzarToast(`🧹 ${etiquetasHoy.length} limpiadas`, 'warning');
+                    await actualizarContadorEtiquetas();
+                }
+            });
+        }
+
+        // ============================================================
+        // SINCRONIZACIÓN NGROK
+        // ============================================================
+        async function sincronizarConOficina(endpoint, datos) {
+            try {
+                await fetch(`${API_URL}/api/${endpoint}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
+                    body: JSON.stringify(datos)
+                });
+            } catch (error) {
+                console.error("Error pasivo:", error);
+            }
+        }
+
+        // ============================================================
+        // INICIALIZACIÓN
+        // ============================================================
+        async function init() {
+            console.log('🚀 [Pedidos v1.7] Init');
+
+            const tabGuardada = localStorage.getItem('fredware_pedidos_tab') || 'faltas';
+            setTab(tabGuardada);
+
+            const badgeRed = document.getElementById('badge-red');
+            if (badgeRed) {
+                badgeRed.className = 'badge-conn online';
+                badgeRed.textContent = '🟢 ONLINE';
+            }
+
+            suscribirAlNucleo();
+            await renderFaltasLocales();
+            await cargarProveedoresDesdeSupabase();
+
+            if (window.fredware && window.fredware.productos) {
+                try {
+                    await window.fredware.productos.cargar();
+                    window.fredware.productos.comboboxEstricto('insumo-falta', {
+                        zonas: null,
+                        placeholder: 'Escribe para buscar producto...',
+                        onSelect: (producto) => {
+                            if (!producto) return;
+                            console.log('📦 Producto:', producto?.nombre_articulo);
+                        }
+                    });
+                } catch (error) {
+                    console.error('❌ Combobox:', error);
+                }
+            }
+
+            try {
+                db_nube
+                    .channel('faltas-changes-pedidos')
+                    .on('postgres_changes', { event: '*', schema: 'public', table: 'faltas_cocina' }, () => {
+                        renderFaltasLocales();
+                    })
+                    .subscribe();
+            } catch (e) {
+                console.warn('Realtime:', e);
+            }
+
+            setInterval(actualizarContadorEtiquetas, 30000);
+        }
+
+        // ============================================================
+        // EXPONER GLOBALES
+        // ============================================================
+        window.setTab = setTab;
+        window.toggleAcordeon = toggleAcordeon;
+        window.abrirAcordeon = abrirAcordeon;
+        window.cerrarAcordeon = cerrarAcordeon;
+        window.seleccionarProveedorYCambiar = seleccionarProveedorYCambiar;
+        window.registrarFaltaCocina = registrarFaltaCocina;
+        window.borrarFaltaLocal = borrarFaltaLocal;
+        window.toggleUrgente = toggleUrgente;
+        window.abrirModalAsignarProveedor = abrirModalAsignarProveedor;
+        window.revisarHuerfanasDeUnaEnUna = revisarHuerfanasDeUnaEnUna;
+        window.cargarProveedoresDesdeSupabase = cargarProveedoresDesdeSupabase;
+        window.cargarHojaInteractiva = cargarHojaInteractiva;
+        window.toggleSeleccion = toggleSeleccion;
+        window.cambiarCantidad = cambiarCantidad;
+        window.cantidadRapida = cantidadRapida;
+        window.limpiarSeleccion = limpiarSeleccion;
+        window.filtrarArticulos = filtrarArticulos;
+        window.toggleFormNuevoArticulo = toggleFormNuevoArticulo;
+        window.agregarIngredienteASupabase = agregarIngredienteASupabase;
+        window.eliminarIngrediente = eliminarIngrediente;
+        window.enviarPedidoCentral = enviarPedidoCentral;
+        window.abrirModalUrgente = abrirModalUrgente;
+        window.actualizarContadorEtiquetas = actualizarContadorEtiquetas;
+        window.guardarEtiquetasSupabase = guardarEtiquetasSupabase;
+        window.sincronizarEtiquetasConSupabase = sincronizarEtiquetasConSupabase;
+        window.verificarSincronizacionEtiquetas = verificarSincronizacionEtiquetas;
+        window.imprimirResumenDia = imprimirResumenDia;
+        window.limpiarEtiquetasDia = limpiarEtiquetasDia;
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    </script>
+</body>
+</html>
