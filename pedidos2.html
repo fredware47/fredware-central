@@ -1,0 +1,1610 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>📋 Fredware - Pedidos</title>
+    
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%231e293b'/%3E%3Ctext x='50' y='68' font-size='50' text-anchor='middle' fill='%23fbbf24' font-family='Arial'%3E📋%3C/text%3E%3C/svg%3E">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%231e293b'/%3E%3Ctext x='50' y='68' font-size='50' text-anchor='middle' fill='%23fbbf24' font-family='Arial'%3E📋%3C/text%3E%3C/svg%3E">
+    <meta name="theme-color" content="#1e293b">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <script src="shared-core.js"></script>
+    <style>
+        * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+
+        .spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3); border-radius: 50%; border-top-color: white; animation: spin 0.8s linear infinite; display: inline-block; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .tabs-container { display: flex; background: #e2e8f0; border-radius: 12px; padding: 4px; margin-bottom: 20px; }
+        .tab-btn { flex: 1; padding: 12px; text-align: center; font-weight: bold; border: none; border-radius: 10px; cursor: pointer; transition: all 0.3s; font-size: 14px; color: #475569; background: transparent; }
+        .tab-btn.active { background: white; color: #1e293b; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+        .tab-btn:hover:not(.active) { background: rgba(255,255,255,0.5); }
+        .tab-content { display: none; animation: fadeIn 0.3s ease-in; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+        .etiqueta-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; transition: all 0.2s; }
+        .etiqueta-card:hover { background: #f1f5f9; border-color: #8b5cf6; }
+        .etiqueta-producto { font-weight: 700; color: #1e293b; }
+        .etiqueta-fecha { font-size: 11px; color: #94a3b8; }
+
+        .btn-resumen { background: #8b5cf6; color: white; font-weight: bold; padding: 14px 28px; border: none; border-radius: 12px; cursor: pointer; transition: all 0.3s; display: inline-flex; align-items: center; gap: 10px; font-size: 16px; }
+        .btn-resumen:hover { background: #7c3aed; transform: scale(1.02); }
+        .btn-resumen:active { transform: scale(0.97); }
+        .btn-resumen:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        .btn-guardar-supabase { background: #3b82f6; color: white; font-weight: bold; padding: 10px 20px; border: none; border-radius: 10px; cursor: pointer; transition: all 0.3s; font-size: 13px; }
+        .btn-guardar-supabase:hover { background: #2563eb; }
+
+        .btn-urgente-falta { background: #f59e0b; color: white; border: none; padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 800; cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+        .btn-urgente-falta:hover { background: #d97706; transform: scale(1.03); }
+        .btn-urgente-falta.activo { background: #dc2626; animation: pulse-urgente 1.5s ease-in-out infinite; }
+        @keyframes pulse-urgente { 0%, 100% { box-shadow: 0 0 0 0 rgba(220,38,38,0.7); } 50% { box-shadow: 0 0 0 6px rgba(220,38,38,0); } }
+
+        .btn-prov-falta { background: #0284c7; color: white; border: none; padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 800; cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+        .btn-prov-falta:hover { background: #0369a1; transform: scale(1.03); }
+        .btn-prov-falta.sin-prov { background: #dc2626; animation: pulse-sinprov 1.5s ease-in-out infinite; }
+        @keyframes pulse-sinprov { 0%, 100% { box-shadow: 0 0 0 0 rgba(220,38,38,0.6); } 50% { box-shadow: 0 0 0 6px rgba(220,38,38,0); } }
+
+        .badge-conn { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 700; }
+        .badge-conn.loading { background: #fef3c7; color: #92400e; animation: pulse-badge 1.5s ease-in-out infinite; }
+        .badge-conn.online { background: #d1fae5; color: #065f46; }
+        @keyframes pulse-badge { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+
+        .prov-btn { width: 100%; text-align: left; padding: 12px 16px; border-radius: 12px; font-weight: 700; font-size: 13px; transition: all 0.2s; border: 1px solid #e2e8f0; background: #f8fafc; color: #475569; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+        .prov-btn:hover { background: #f1f5f9; }
+        .prov-btn.active { background: #dbeafe; color: #1e40af; border-color: #93c5fd; box-shadow: inset 0 2px 4px rgba(0,0,0,0.04); }
+
+        .art-row { padding: 12px 16px; border-bottom: 1px solid #f1f5f9; display: flex; align-items: center; gap: 12px; transition: background 0.15s; }
+        .art-row:hover { background: #f8fafc; }
+        .art-row.seleccionado { background: #f0fdf4; }
+        .art-row.tiene-historico { border-left: 3px solid #10b981; }
+        .art-row.es-falta { border-left: 3px solid #f59e0b; background: #fffbeb; }
+        .art-row.es-falta.reincidente { border-left: 3px solid #dc2626; background: #fef2f2; }
+        .art-row.es-falta.es-urgente { border-left: 4px solid #dc2626; background: #ffedd5; box-shadow: inset 0 0 0 1px #f59e0b; }
+        .art-row:last-child { border-bottom: none; }
+
+        .art-check { width: 22px; height: 22px; cursor: pointer; accent-color: #10b981; flex-shrink: 0; }
+        .art-cant { width: 70px; padding: 8px 4px; text-align: center; font-weight: 800; font-size: 15px; border: 2px solid #cbd5e1; border-radius: 8px; background: #f8fafc; color: #1e293b; }
+        .art-cant:focus { outline: none; border-color: #10b981; background: white; }
+
+        .btn-q { background: #e2e8f0; color: #475569; border: none; padding: 6px 10px; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer; transition: all 0.15s; }
+        .btn-q:hover { background: #cbd5e1; }
+        .btn-q:active { transform: scale(0.95); }
+
+        .btn-urgente { background: #dc2626; color: white; border: none; padding: 6px 10px; border-radius: 8px; font-size: 11px; font-weight: 800; cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+        .btn-urgente:hover { background: #b91c1c; transform: scale(1.02); }
+        .btn-urgente:active { transform: scale(0.96); }
+
+        .btn-eliminar { background: none; border: none; color: #ef4444; font-size: 16px; cursor: pointer; padding: 6px 8px; border-radius: 8px; transition: all 0.2s; opacity: 0.4; }
+        .btn-eliminar:hover { background: #fef2f2; opacity: 1; transform: scale(1.1); }
+
+        .footer-sticky { position: fixed; bottom: 0; left: 0; right: 0; background: white; border-top: 2px solid #10b981; padding: 14px 20px; z-index: 40; box-shadow: 0 -4px 20px rgba(0,0,0,0.08); transform: translateY(120%); transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .footer-sticky.visible { transform: translateY(0); }
+
+        .hist-badge { font-size: 10px; background: #ecfdf5; color: #065f46; padding: 2px 8px; border-radius: 10px; font-weight: 700; display: inline-block; }
+        .hist-badge.nuevo { background: #f1f5f9; color: #64748b; }
+        .falta-badge { font-size: 10px; background: #fef3c7; color: #92400e; padding: 2px 8px; border-radius: 10px; font-weight: 700; display: inline-block; }
+        .falta-badge.reincidente { background: #dc2626; color: white; }
+        .falta-badge.urgente { background: #dc2626; color: white; animation: pulse-urgente-badge 1.5s ease-in-out infinite; }
+        .falta-badge.sinprov { background: #dc2626; color: white; animation: pulse-sinprov 1.5s ease-in-out infinite; }
+        @keyframes pulse-urgente-badge { 0%, 100% { transform: scale(1); background: #dc2626; } 50% { transform: scale(1.08); background: #b91c1c; } }
+
+        .buscador { width: 100%; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px; background: #f8fafc; }
+        .buscador:focus { outline: none; border-color: #10b981; background: white; box-shadow: 0 0 0 3px rgba(16,185,129,0.1); }
+
+        .acordeon-header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px 16px;
+            background: linear-gradient(135deg, #065f46 0%, #10b981 100%);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-weight: 800;
+            font-size: 14px;
+            cursor: pointer;
+            user-select: none;
+            box-shadow: 0 2px 8px rgba(16,185,129,0.3);
+            margin-bottom: 12px;
+            font-family: inherit;
+            text-align: left;
+        }
+        .acordeon-header:active { transform: scale(0.99); }
+        .acordeon-header .badge-contador {
+            background: rgba(255,255,255,0.25);
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 700;
+            margin-left: 6px;
+        }
+        .acordeon-header .flecha {
+            font-size: 12px;
+            transition: transform 0.3s;
+            margin-left: 8px;
+        }
+        .acordeon-header.abierto .flecha { transform: rotate(180deg); }
+
+        .acordeon-contenido { display: none; }
+        .acordeon-contenido.abierto { display: block; }
+
+        @media (min-width: 768px) {
+            .acordeon-header { display: none !important; }
+            .acordeon-contenido { display: block !important; }
+        }
+
+        @media (max-width: 640px) {
+            .tabs-container { flex-direction: column; gap: 4px; }
+            .tab-btn { padding: 10px; font-size: 13px; }
+            .etiqueta-card { flex-direction: column; gap: 8px; text-align: center; }
+        }
+        @media (max-width: 768px) {
+            .art-row { flex-wrap: wrap; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen pb-8 select-none font-sans">
+
+    <header class="bg-white border-b border-slate-300 py-4 px-6 sticky top-0 z-50 shadow-sm">
+        <div class="max-w-4xl mx-auto flex justify-between items-center flex-wrap gap-3">
+            <div class="flex items-center space-x-3">
+                <span class="text-3xl">📋</span>
+                <div>
+                    <h1 class="text-lg font-black tracking-tight text-slate-900">FREDWARE PEDIDOS</h1>
+                    <p class="text-xs text-blue-600 font-bold tracking-widest uppercase">Faltas · Pedidos · Etiquetas</p>
+                </div>
+            </div>
+            <div class="flex flex-col items-end space-y-1">
+                <div class="flex items-center space-x-2">
+                    <span id="badge-red" class="badge-conn loading">🟡 CONECTANDO...</span>
+                    <span class="bg-slate-200 text-slate-700 text-xs px-2.5 py-2 rounded-xl border border-slate-300 font-mono font-bold">v1.8</span>
+                </div>
+                <span id="timestamp-sincro" class="text-[10px] text-slate-400 font-medium font-mono">Última actualización: --:--:--</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto w-full px-4 mt-6 space-y-6">
+
+        <div class="tabs-container">
+            <button class="tab-btn active" data-tab="tab-faltas" onclick="setTab('faltas')">📝 Faltas</button>
+            <button class="tab-btn" data-tab="tab-pedidos" onclick="setTab('pedidos')">📋 Pedidos</button>
+            <button class="tab-btn" data-tab="tab-etiquetas" onclick="setTab('etiquetas')">🏷️ Etiquetas</button>
+        </div>
+
+        <!-- TAB 1: FALTAS -->
+        <div id="tab-faltas" class="tab-content active">
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+                <h2 class="text-sm font-bold text-slate-500 uppercase tracking-wider flex items-center gap-2">
+                    <span>📝</span> Control de Faltas Diarias
+                </h2>
+                <div class="flex gap-2 items-center">
+                    <div class="flex-1 relative">
+                        <input type="text" 
+                               id="insumo-falta" 
+                               placeholder="Escribe para buscar producto..." 
+                               class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-sky-500 uppercase text-base shadow-inner">
+                    </div>
+                    <button onclick="registrarFaltaCocina()" class="bg-sky-600 hover:bg-sky-500 text-white font-bold px-5 h-[50px] rounded-xl shadow-sm transition-all active:scale-95">
+                        ➕ Añadir
+                    </button>
+                </div>
+
+                <div id="aviso-huerfanas" class="hidden bg-amber-50 border border-amber-300 rounded-xl p-3 flex items-center justify-between gap-3 flex-wrap">
+                    <div class="flex items-center gap-2 text-amber-800 text-xs font-bold">
+                        <span>⚠️</span>
+                        <span><span id="contador-huerfanas">0</span> faltas sin proveedor asignado</span>
+                    </div>
+                    <button onclick="revisarHuerfanasDeUnaEnUna()" class="bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs px-3 py-1.5 rounded-lg transition-all active:scale-95">
+                        🏢 Revisar una a una
+                    </button>
+                </div>
+
+                <div id="contenedor-faltas-local" class="space-y-2 pt-2 max-h-[60vh] overflow-y-auto">
+                    <div class="text-center italic text-slate-400 text-xs py-2">⏳ Cargando faltas...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: PEDIDOS -->
+        <div id="tab-pedidos" class="tab-content">
+            
+            <button type="button" class="acordeon-header" id="acordeon-prov-header" onclick="toggleAcordeon('prov')">
+                <span>🏢 Distribuidores <span class="badge-contador" id="badge-num-prov">0</span></span>
+                <span class="flecha">▼</span>
+            </button>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="acordeon-contenido md:col-span-1" id="acordeon-prov-contenido">
+                    <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                        <div class="flex justify-between items-center mb-3">
+                            <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider hidden md:block">🏢 Distribuidores</h2>
+                            <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider md:hidden">📋 Selecciona uno</h2>
+                            <button onclick="cargarProveedoresDesdeSupabase()" class="text-blue-600 text-xs font-bold hover:underline">🔄 Refrescar</button>
+                        </div>
+                        <div id="lista-proveedores" class="space-y-1.5 max-h-[50vh] md:max-h-[70vh] overflow-y-auto pr-1">
+                            <div class="text-xs text-slate-400 p-2">⏳ Leyendo agenda...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="md:col-span-2 space-y-4">
+                    <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+                        <div class="p-5 border-b border-slate-100">
+                            <div class="flex justify-between items-start flex-wrap gap-3">
+                                <div>
+                                    <h2 id="nombre-proveedor-activo" class="text-lg font-black text-slate-900">Selecciona un proveedor</h2>
+                                    <p id="info-proveedor-activo" class="text-xs text-slate-400 font-medium mt-1">Elige un distribuidor</p>
+                                </div>
+                                <button id="btn-add-articulo" onclick="toggleFormNuevoArticulo()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs px-4 py-2 rounded-lg shadow-sm transition-all active:scale-95 hidden">
+                                    ➕ Añadir Artículo
+                                </button>
+                            </div>
+
+                            <div id="form-nuevo-articulo" class="hidden mt-4 bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-wrap gap-2 items-center">
+                                <input type="text" id="nuevo-nombre-articulo" placeholder="Nombre del artículo..." class="flex-1 min-w-[180px] bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500 uppercase">
+                                <select id="nueva-unidad-articulo" class="bg-white border border-slate-300 rounded-lg px-2 py-2 text-sm font-semibold focus:outline-none text-slate-600">
+                                    <option value="UNIDADES">Ud</option>
+                                    <option value="KG">Kg</option>
+                                    <option value="L">Litros</option>
+                                    <option value="CAJAS">Cajas</option>
+                                    <option value="BOTES">Botes</option>
+                                </select>
+                                <button onclick="agregarIngredienteASupabase()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2.5 rounded-lg shadow-sm active:scale-95 transition-all">
+                                    💾 Guardar
+                                </button>
+                            </div>
+
+                            <div id="contenedor-buscador" class="mt-4 hidden">
+                                <input type="text" id="buscador" class="buscador" placeholder="🔍 Buscar artículo en esta plantilla..." oninput="filtrarArticulos()">
+                            </div>
+                        </div>
+
+                        <div id="contenedor-ingredientes" class="max-h-[60vh] overflow-y-auto">
+                            <div class="text-center italic text-slate-400 text-sm py-12 px-4">
+                                👈 Selecciona un distribuidor para ver su plantilla
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: ETIQUETAS -->
+        <div id="tab-etiquetas" class="tab-content">
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+                <h2 class="text-sm font-bold text-purple-600 uppercase tracking-wider flex items-center gap-2">
+                    <span>🏷️</span> Gestión de Etiquetas Diarias
+                </h2>
+                <p class="text-xs text-slate-500">Aquí puedes gestionar todas las etiquetas acumuladas durante el día</p>
+
+                <div class="bg-purple-50 border border-purple-200 rounded-xl p-4 flex justify-between items-center flex-wrap gap-3">
+                    <div>
+                        <span class="text-sm font-bold text-slate-600">Etiquetas acumuladas hoy:</span>
+                        <span id="total-etiquetas-dia" class="text-2xl font-black text-purple-600 ml-2">0</span>
+                    </div>
+                    <div class="flex gap-2 flex-wrap">
+                        <button onclick="actualizarContadorEtiquetas()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-3 py-1.5 rounded-lg text-sm transition-all">
+                            🔄 Actualizar
+                        </button>
+                    </div>
+                </div>
+
+                <div id="lista-etiquetas-dia" class="max-h-[300px] overflow-y-auto space-y-2">
+                    <div class="text-center text-slate-400 py-4 text-sm">No hay etiquetas registradas hoy</div>
+                </div>
+
+                <div class="flex flex-wrap gap-3 pt-2 border-t border-slate-200">
+                    <button onclick="imprimirResumenDia()" class="btn-resumen">🖨️ Imprimir Resumen del Día</button>
+                    <button onclick="guardarEtiquetasSupabase()" class="btn-guardar-supabase">☁️ Guardar en Supabase</button>
+                    <button onclick="verificarSincronizacionEtiquetas()" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold px-4 py-2 rounded-lg text-sm transition-all">📊 Ver sincronización</button>
+                    <button onclick="sincronizarEtiquetasConSupabase()" class="bg-cyan-500 hover:bg-cyan-600 text-white font-bold px-4 py-2 rounded-lg text-sm transition-all">☁️ Sincronizar todo</button>
+                    <button onclick="limpiarEtiquetasDia()" class="bg-red-500 hover:bg-red-600 text-white font-bold px-4 py-2 rounded-lg text-sm transition-all">🗑️ Limpiar etiquetas</button>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <div id="footer-sticky" class="footer-sticky">
+        <div class="max-w-4xl mx-auto flex justify-between items-center flex-wrap gap-3">
+            <div>
+                <span class="text-sm font-bold text-slate-700">
+                    <span id="contador-seleccionados">0</span> seleccionados
+                </span>
+                <span class="text-xs text-slate-400 ml-2">
+                    · Total: <span id="total-unidades" class="font-black text-emerald-600">0</span> unidades
+                </span>
+            </div>
+            <div class="flex gap-2 flex-wrap">
+                <button onclick="limpiarSeleccion()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-sm px-4 py-3 rounded-xl transition-all active:scale-95">
+                    🧹 Limpiar
+                </button>
+                <button onclick="enviarPedidoCentral()" id="btn-enviar-pedido" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm px-6 py-3 rounded-xl shadow-md transition-all active:scale-95 flex items-center gap-2">
+                    <span id="btn-text">⚡ Enviar a Compras</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // CAPTURADOR DE ERRORES VISIBLE
+        // ============================================================
+        window.addEventListener('error', function(e) {
+            const div = document.createElement('div');
+            div.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#fee2e2;color:#991b1b;padding:10px;font-family:monospace;font-size:11px;z-index:999999;border-bottom:2px solid #dc2626;';
+            div.textContent = '⚠️ ERROR: ' + e.message + ' (línea ' + e.lineno + ')';
+            document.body.appendChild(div);
+        });
+
+        window.addEventListener('unhandledrejection', function(e) {
+            const div = document.createElement('div');
+            div.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#fef3c7;color:#92400e;padding:10px;font-family:monospace;font-size:11px;z-index:999999;border-bottom:2px solid #f59e0b;';
+            div.textContent = '⚠️ PROMESA: ' + (e.reason && (e.reason.message || e.reason.toString ? e.reason.toString() : String(e.reason)) || 'desconocido');
+            document.body.appendChild(div);
+        });
+
+        // ============================================================
+        // CLIENTE SUPABASE
+        // ============================================================
+        const SUPABASE_URL = "https://bhyprsjokwgazzzlfnbf.supabase.co";
+        const SUPABASE_KEY = "sb_publishable_i-g5o4tO1R8u6Fe7Fc2Q8Q_V_FV271y";
+        const db_nube = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        console.log('✅ [Pedidos v1.8] Cliente Supabase listo:', SUPABASE_URL);
+
+        const API_URL = "https://untried-january-thinning.ngrok-free.dev";
+        const DIAS_SEMANA = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+
+        // ============================================================
+        // ESTADO GLOBAL
+        // ============================================================
+        let tabActual = 'faltas';
+        let cestaGlobal = [];
+        let faltasPendientesCache = [];
+
+        let proveedorActivo = null;
+        let proveedorNombre = null;
+        let articulosCargados = [];
+        let faltasCargadas = [];
+        let seleccion = {};
+        let textoBusqueda = '';
+        let proveedoresCache = [];
+
+        let acordeonAbierto = 'ninguno';
+
+        // ============================================================
+        // 🧠 MATCHER FUZZY v2 (plural/singular español)
+        // ============================================================
+        function levenshtein(a, b) {
+            a = String(a).toUpperCase().trim();
+            b = String(b).toUpperCase().trim();
+            if (a === b) return 0;
+            if (!a.length) return b.length;
+            if (!b.length) return a.length;
+            const m = a.length, n = b.length;
+            const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+            for (let i = 0; i <= m; i++) dp[i][0] = i;
+            for (let j = 0; j <= n; j++) dp[0][j] = j;
+            for (let i = 1; i <= m; i++) {
+                for (let j = 1; j <= n; j++) {
+                    const cost = a[i-1] === b[j-1] ? 0 : 1;
+                    dp[i][j] = Math.min(dp[i-1][j] + 1, dp[i][j-1] + 1, dp[i-1][j-1] + cost);
+                }
+            }
+            return dp[m][n];
+        }
+
+        function normalizarTexto(t) {
+            return String(t || '')
+                .toUpperCase()
+                .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^A-Z0-9\s]/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function singularizarEspanol(palabra) {
+            const p = palabra.toUpperCase();
+            if (p.length <= 3) return p;
+            if (p.endsWith('ES') && p.length > 4) return p.slice(0, -2);
+            if (p.endsWith('S') && !p.endsWith('SS')) return p.slice(0, -1);
+            return p;
+        }
+
+        function normalizarPlurales(texto) {
+            return normalizarTexto(texto).split(' ').map(singularizarEspanol).join(' ');
+        }
+
+        function similitud(a, b) {
+            a = normalizarPlurales(a);
+            b = normalizarPlurales(b);
+            if (!a || !b) return 0;
+            if (a === b) return 1;
+            const maxLen = Math.max(a.length, b.length);
+            return 1 - (levenshtein(a, b) / maxLen);
+        }
+
+        function encontrarMejorMatch(texto, productos, umbral = 0.55) {
+            if (!texto || !productos || productos.length === 0) return null;
+            const textoNorm = normalizarPlurales(texto);
+            if (!textoNorm) return null;
+            let mejor = null;
+            for (const p of productos) {
+                const nombre = p.nombre_articulo || p.nombre || '';
+                if (!nombre) continue;
+                const nombreNorm = normalizarPlurales(nombre);
+                if (nombreNorm === textoNorm) return { producto: p, score: 1, tipo: 'exacto' };
+                let score = 0;
+                if (nombreNorm.includes(textoNorm) || textoNorm.includes(nombreNorm)) {
+                    const ratio = Math.min(nombreNorm.length, textoNorm.length) / Math.max(nombreNorm.length, textoNorm.length);
+                    score = 0.75 + 0.2 * ratio;
+                } else {
+                    score = similitud(textoNorm, nombreNorm);
+                }
+                const pTxt = textoNorm.split(' ')[0];
+                const pNom = nombreNorm.split(' ')[0];
+                if (pTxt && pNom && pTxt === pNom) score = Math.min(1, score + 0.05);
+                if (score >= umbral && (!mejor || score > mejor.score)) {
+                    mejor = { producto: p, score, tipo: score >= 0.9 ? 'casi-exacto' : 'aproximado' };
+                }
+            }
+            return mejor;
+        }
+
+        function obtenerSugerencias(texto, productos, limite = 5, umbral = 0.3) {
+            if (!texto || !productos) return [];
+            const textoNorm = normalizarPlurales(texto);
+            const resultados = [];
+            for (const p of productos) {
+                const nombre = p.nombre_articulo || p.nombre || '';
+                if (!nombre) continue;
+                const nombreNorm = normalizarPlurales(nombre);
+                let score = 0;
+                if (nombreNorm === textoNorm) score = 1;
+                else if (nombreNorm.includes(textoNorm) || textoNorm.includes(nombreNorm)) {
+                    const ratio = Math.min(nombreNorm.length, textoNorm.length) / Math.max(nombreNorm.length, textoNorm.length);
+                    score = 0.75 + 0.2 * ratio;
+                } else {
+                    score = similitud(textoNorm, nombreNorm);
+                }
+                if (score >= umbral) resultados.push({ producto: p, score });
+            }
+            resultados.sort((a, b) => b.score - a.score);
+            return resultados.slice(0, limite);
+        }
+
+        // ============================================================
+        // 🏢 PROVEEDORES DE UN PRODUCTO (soporta comas)
+        // ============================================================
+        function obtenerProveedoresDeProducto(producto) {
+            if (!producto) return ['S/P'];
+            const raw = producto.proveedor_principal || producto.proveedor || '';
+            const partes = String(raw).split(',').map(s => s.trim().toUpperCase()).filter(s => s && s !== 'S/P');
+            if (partes.length > 0) return [...new Set(partes)];
+            return ['S/P'];
+        }
+
+        // ============================================================
+        // 🤔 MODAL DE SUGERENCIAS
+        // ============================================================
+        async function mostrarModalSugerencias(textoOriginal, sugerencias, mejorMatch) {
+            return new Promise((resolve) => {
+                const overlay = document.createElement('div');
+                overlay.id = 'modal-sugerencias-producto';
+                overlay.style.cssText = `position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);backdrop-filter:blur(4px);z-index:100002;display:flex;align-items:center;justify-content:center;padding:20px;`;
+
+                const listaHtml = sugerencias.map((s, i) => `
+                    <div class="sugerencia-opcion" data-idx="${i}"
+                         style="padding:12px 14px;border:2px solid #e2e8f0;border-radius:10px;margin-bottom:8px;cursor:pointer;transition:all 0.15s;background:${String(s.producto.id) === String(mejorMatch.id) ? '#f0fdf4' : 'white'};">
+                        <div style="font-weight:700;font-size:14px;color:#1e293b;">
+                            ${String(s.producto.id) === String(mejorMatch.id) ? '⭐ ' : ''}${escapeHtml(s.producto.nombre_articulo)}
+                        </div>
+                        <div style="font-size:11px;color:#64748b;margin-top:2px;">
+                            ${escapeHtml(s.producto.zona || '')} · ${escapeHtml(s.producto.categoria || 'OTROS')}
+                            · Similitud: <strong>${(s.score*100).toFixed(0)}%</strong>
+                            · Prov: ${escapeHtml(s.producto.proveedor_principal || 'S/P')}
+                        </div>
+                    </div>
+                `).join('');
+
+                overlay.innerHTML = `
+                    <div style="background:white;border-radius:16px;padding:24px;max-width:520px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,0.3);font-family:-apple-system,sans-serif;">
+                        <h3 style="margin:0 0 6px 0;font-size:18px;font-weight:900;color:#1e293b;">🤔 ¿Querías decir...?</h3>
+                        <p style="margin:0 0 16px 0;font-size:13px;color:#64748b;">
+                            Has escrito <strong style="color:#dc2626;">"${escapeHtml(textoOriginal)}"</strong>.
+                        </p>
+                        <div style="max-height:320px;overflow-y:auto;">
+                            <div>${listaHtml || '<div style="color:#94a3b8;text-align:center;padding:12px;">Sin sugerencias</div>'}</div>
+                        </div>
+                        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px;">
+                            <button id="btn-cancel-sug" style="padding:10px 20px;border:2px solid #cbd5e1;background:white;border-radius:10px;font-weight:700;cursor:pointer;color:#475569;">Cancelar</button>
+                            <button id="btn-crear-nuevo-sug" style="padding:10px 20px;border:none;background:#f59e0b;color:white;border-radius:10px;font-weight:700;cursor:pointer;">➕ Crear nuevo</button>
+                        </div>
+                    </div>
+                `;
+                document.body.appendChild(overlay);
+
+                const cerrar = (result) => { overlay.remove(); resolve(result); };
+                overlay.querySelectorAll('.sugerencia-opcion').forEach(el => {
+                    el.onmouseover = () => el.style.borderColor = '#2563eb';
+                    el.onmouseout = () => el.style.borderColor = '#e2e8f0';
+                    el.onclick = () => {
+                        const idx = parseInt(el.dataset.idx);
+                        cerrar(sugerencias[idx].producto);
+                    };
+                });
+                document.getElementById('btn-cancel-sug').onclick = () => cerrar(null);
+                document.getElementById('btn-crear-nuevo-sug').onclick = async () => {
+                    cerrar(null);
+                    try {
+                        const nuevo = await window.fredware.productos.mostrarModalCrearProducto(textoOriginal);
+                        if (nuevo) {
+                            await window.fredware.productos.cargar();
+                            const prod = (window.fredware.state.productos || []).find(p => String(p.id) === String(nuevo.id));
+                            if (prod) resolve(prod);
+                            else resolve({ id: nuevo.id, nombre_articulo: nuevo.nombre, proveedor_principal: null });
+                        }
+                    } catch (e) { lanzarToast('Error creando producto', 'error'); }
+                };
+            });
+        }
+
+        // ============================================================
+        // 👨‍🍳 PROCESAR PEDIDO CON FUZZY + MULTI-PROVEEDOR
+        // ============================================================
+        async function procesarPedidoConFuzzy(textoOriginal, opciones = {}) {
+            const opts = { silencioso: false, confirmarSugerencia: true, ...opciones };
+            const listaProductos = window.fredware?.state?.productos || window.fredware?.productos?.lista || [];
+            if (listaProductos.length === 0) {
+                if (!opts.silencioso) lanzarToast('Catálogo no cargado aún. Espera un momento.', 'warning');
+                return { ok: false, producto: null, proveedores: [], sugerencia: false };
+            }
+
+            const match = encontrarMejorMatch(textoOriginal, listaProductos, 0.55);
+            let producto = null;
+            let fueSugerencia = false;
+
+            if (match) {
+                if (match.tipo !== 'exacto' && opts.confirmarSugerencia) {
+                    const sugerencias = obtenerSugerencias(textoOriginal, listaProductos, 5, 0.3);
+                    const elegido = await mostrarModalSugerencias(textoOriginal, sugerencias, match.producto);
+                    if (!elegido) return { ok: false, producto: null, proveedores: [], sugerencia: true };
+                    producto = elegido;
+                    fueSugerencia = true;
+                } else {
+                    producto = match.producto;
+                    fueSugerencia = match.tipo !== 'exacto';
+                }
+            } else {
+                if (!opts.silencioso) {
+                    const crear = confirm(`"${textoOriginal}" no coincide con ningún producto del catálogo.\n\n¿Quieres crearlo como nuevo?`);
+                    if (!crear) return { ok: false, producto: null, proveedores: [], sugerencia: false };
+                    try {
+                        const nuevo = await window.fredware.productos.mostrarModalCrearProducto(textoOriginal);
+                        if (!nuevo) return { ok: false, producto: null, proveedores: [], sugerencia: false };
+                        await window.fredware.productos.cargar();
+                        producto = (window.fredware.state.productos || []).find(p => String(p.id) === String(nuevo.id))
+                            || { id: nuevo.id, nombre_articulo: nuevo.nombre, proveedor_principal: null };
+                    } catch (e) {
+                        return { ok: false, producto: null, proveedores: [], sugerencia: false };
+                    }
+                } else {
+                    return { ok: false, producto: null, proveedores: [], sugerencia: false };
+                }
+            }
+
+            const proveedores = obtenerProveedoresDeProducto(producto);
+            return { ok: true, producto, proveedores, sugerencia: fueSugerencia };
+        }
+
+        // ============================================================
+        // ACORDEÓN
+        // ============================================================
+        function toggleAcordeon(cual) {
+            const header = document.getElementById(`acordeon-${cual}-header`);
+            const contenido = document.getElementById(`acordeon-${cual}-contenido`);
+            if (!header || !contenido) return;
+            const estaAbierto = contenido.classList.contains('abierto');
+            if (estaAbierto) {
+                contenido.classList.remove('abierto');
+                header.classList.remove('abierto');
+                acordeonAbierto = 'ninguno';
+            } else {
+                document.querySelectorAll('.acordeon-contenido').forEach(c => c.classList.remove('abierto'));
+                document.querySelectorAll('.acordeon-header').forEach(h => h.classList.remove('abierto'));
+                contenido.classList.add('abierto');
+                header.classList.add('abierto');
+                acordeonAbierto = cual;
+            }
+        }
+
+        function abrirAcordeon(cual) {
+            const header = document.getElementById(`acordeon-${cual}-header`);
+            const contenido = document.getElementById(`acordeon-${cual}-contenido`);
+            if (!header || !contenido) return;
+            document.querySelectorAll('.acordeon-contenido').forEach(c => c.classList.remove('abierto'));
+            document.querySelectorAll('.acordeon-header').forEach(h => h.classList.remove('abierto'));
+            contenido.classList.add('abierto');
+            header.classList.add('abierto');
+            acordeonAbierto = cual;
+        }
+
+        function cerrarAcordeon(cual) {
+            const header = document.getElementById(`acordeon-${cual}-header`);
+            const contenido = document.getElementById(`acordeon-${cual}-contenido`);
+            if (!header || !contenido) return;
+            contenido.classList.remove('abierto');
+            header.classList.remove('abierto');
+            if (acordeonAbierto === cual) acordeonAbierto = 'ninguno';
+        }
+
+        // ============================================================
+        // UTILIDADES
+        // ============================================================
+        function lanzarToast(mensaje, tipo = 'success') {
+            if (window.fredware && window.fredware.ui && window.fredware.ui.toast) {
+                window.fredware.ui.toast(mensaje, tipo);
+            } else {
+                console.log(`[${tipo}] ${mensaje}`);
+            }
+        }
+
+        function escapeHtml(text) {
+            if (text == null) return '';
+            return String(text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function limpiarSufijosInsumo(texto) {
+            if (!texto) return '';
+            return texto
+                .replace(/\s*\(PROVEEDOR NO ENTREGÓ EN REPARTO\)/gi, '')
+                .replace(/\s*\(FALTARON.*?\)/gi, '')
+                .replace(/\s*\(PROVEEDOR NO ENTREGÓ.*?\)/gi, '')
+                .trim();
+        }
+
+        function generarIdUnico() {
+            return "ID_" + Math.random().toString(36).substring(2, 9) + "_" + Date.now();
+        }
+
+        function calcularFechaManana() {
+            const hoy = new Date();
+            const manana = new Date(hoy);
+            manana.setDate(hoy.getDate() + 1);
+            return manana.toISOString().split('T')[0];
+        }
+
+        function calcularFechaHoy() {
+            return new Date().toISOString().split('T')[0];
+        }
+
+        // ============================================================
+        // GESTIÓN DE PESTAÑAS
+        // ============================================================
+        function setTab(nombre) {
+            tabActual = nombre;
+            localStorage.setItem('fredware_pedidos_tab', nombre);
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                const tab = btn.dataset.tab;
+                btn.classList.toggle('active', tab === 'tab-' + nombre);
+            });
+            document.querySelectorAll('.tab-content').forEach(c => {
+                c.classList.toggle('active', c.id === 'tab-' + nombre);
+            });
+            const footer = document.getElementById('footer-sticky');
+            if (footer) {
+                if (nombre === 'pedidos' && Object.keys(seleccion).length > 0) footer.classList.add('visible');
+                else footer.classList.remove('visible');
+            }
+            if (nombre === 'pedidos') {
+                if (proveedoresCache.length === 0) cargarProveedoresDesdeSupabase();
+                if (window.innerWidth < 768) setTimeout(() => abrirAcordeon('prov'), 150);
+            }
+            if (nombre === 'etiquetas') actualizarContadorEtiquetas();
+        }
+
+        // ============================================================
+        // SUSCRIPCIÓN AL NÚCLEO
+        // ============================================================
+        function suscribirAlNucleo() {
+            if (!window.fredware || !window.fredware.subscribe) {
+                console.log('ℹ️ [Pedidos] Núcleo no disponible');
+                const badgeRed = document.getElementById('badge-red');
+                if (badgeRed) { badgeRed.className = 'badge-conn online'; badgeRed.textContent = '🟢 ONLINE'; }
+                return;
+            }
+            window.fredware.subscribe((state) => {
+                const badgeRed = document.getElementById('badge-red');
+                if (badgeRed && !badgeRed.dataset.online) {
+                    if (state.inicializado) {
+                        badgeRed.className = 'badge-conn online';
+                        badgeRed.textContent = '🟢 ONLINE';
+                        badgeRed.dataset.online = 'true';
+                    }
+                }
+                const timestamp = document.getElementById('timestamp-sincro');
+                if (timestamp && state.ultimaActualizacion) {
+                    const hora = new Date(state.ultimaActualizacion).toTimeString().split(' ')[0];
+                    timestamp.textContent = `Última actualización: ${hora}`;
+                }
+            });
+        }
+
+        // ============================================================
+        // BLOQUE FALTAS
+        // ============================================================
+        async function obtenerFaltas() {
+            const { data, error } = await db_nube.from('faltas_cocina').select('*').order('fecha_anotado', { ascending: false });
+            if (error) throw error;
+            return data || [];
+        }
+
+        async function agregarFalta(insumo, productoInfo = null) {
+            if (!insumo || !String(insumo).trim()) {
+                lanzarToast('Error: el nombre del producto está vacío', 'error');
+                return { error: 'insumo vacío' };
+            }
+            const insumoLimpio = String(insumo).trim();
+            let proveedorId = 'S/P';
+            let catalogoId = null;
+
+            try {
+                let producto = productoInfo;
+                if (!producto && window.fredware && window.fredware.productos) {
+                    const matchId = await window.fredware.productos.buscar(insumoLimpio);
+                    if (matchId) producto = window.fredware.state.productos.find(p => String(p.id) === String(matchId));
+                }
+                if (producto && producto.nombre_articulo) {
+                    const provs = obtenerProveedoresDeProducto(producto);
+                    proveedorId = provs[0] || 'S/P';
+                    const idNum = parseInt(producto.id);
+                    catalogoId = isNaN(idNum) ? null : idNum;
+                }
+            } catch (e) { console.warn('No se pudo asignar proveedor:', e); }
+
+            if (proveedorId === 'S/P') {
+                try {
+                    const { data: habituales, error: errHab } = await db_nube
+                        .from('articulos_habituales')
+                        .select('proveedor_id')
+                        .ilike('nombre_articulo', insumoLimpio);
+                    if (!errHab && habituales && habituales.length > 0) {
+                        const encontrado = habituales.find(h => h.proveedor_id && h.proveedor_id !== 'S/P');
+                        if (encontrado) proveedorId = encontrado.proveedor_id;
+                    }
+                } catch (e) { console.warn('Error buscando en articulos_habituales:', e); }
+            }
+
+            const { error } = await db_nube.from('faltas_cocina').insert({
+                insumo: insumoLimpio,
+                proveedor_id: proveedorId,
+                catalogo_id: catalogoId,
+                intentos: 0,
+                urgente: false
+            });
+            if (error) throw error;
+            return { proveedor_id: proveedorId, catalogo_id: catalogoId };
+        }
+
+        async function eliminarFalta(id) {
+            const { error } = await db_nube.from('faltas_cocina').delete().eq('id', id);
+            if (error) throw error;
+        }
+
+        async function toggleUrgente(id, urgenteActual) {
+            try {
+                const nuevoEstado = !urgenteActual;
+                const { error } = await db_nube.from('faltas_cocina').update({ urgente: nuevoEstado }).eq('id', id);
+                if (error) throw error;
+                lanzarToast(nuevoEstado ? '🚨 Marcada como URGENTE' : '✅ Urgencia quitada', nuevoEstado ? 'warning' : 'success');
+                await renderFaltasLocales();
+                sincronizarConOficina('faltas', await obtenerFaltas());
+            } catch (error) {
+                console.error('Error toggle urgente:', error);
+                lanzarToast('Error al cambiar urgencia', 'error');
+            }
+        }
+
+        async function abrirModalAsignarProveedor(faltaId) {
+            try {
+                const { data: falta, error: errFalta } = await db_nube.from('faltas_cocina').select('*').eq('id', faltaId).single();
+                if (errFalta || !falta) { lanzarToast('No se encontró la falta', 'error'); return; }
+                const { data: provs } = await db_nube.from('proveedores').select('id, nombre').order('nombre', { ascending: true });
+                if (!provs || provs.length === 0) {
+                    Swal.fire({ icon: 'warning', title: 'Sin proveedores', text: 'No hay proveedores en la base de datos.', confirmButtonColor: '#0284c7' });
+                    return;
+                }
+                const opciones = { 'S/P': '⚠️ Sin proveedor (no aparecerá en pedidos)' };
+                provs.forEach(p => { opciones[p.id] = p.nombre; });
+                const nombreLimpio = limpiarSufijosInsumo(falta.insumo);
+                const provActual = falta.proveedor_id || 'S/P';
+                const provActualNombre = provActual === 'S/P' ? 'Sin proveedor' : (provs.find(p => p.id === provActual)?.nombre || provActual);
+                const { value: elegido } = await Swal.fire({
+                    title: '🏢 Asignar proveedor',
+                    html: `
+                        <div style="text-align:left;font-size:14px;padding:4px;">
+                            <div style="background:#f1f5f9;padding:10px 14px;border-radius:8px;margin-bottom:14px;">
+                                <div style="font-size:11px;color:#64748b;text-transform:uppercase;font-weight:600;letter-spacing:0.5px;">Producto</div>
+                                <div style="font-size:16px;font-weight:900;color:#1e293b;margin-top:2px;">${escapeHtml(nombreLimpio)}</div>
+                                <div style="font-size:11px;color:#64748b;margin-top:4px;">Actual: <strong>${escapeHtml(provActualNombre)}</strong></div>
+                            </div>
+                        </div>
+                    `,
+                    input: 'select', inputOptions: opciones, inputValue: provActual,
+                    inputPlaceholder: 'Selecciona proveedor',
+                    showCancelButton: true, confirmButtonText: '💾 Guardar', cancelButtonText: 'Cancelar',
+                    confirmButtonColor: '#0284c7'
+                });
+                if (elegido === undefined || elegido === null) return;
+                if (elegido === provActual) { lanzarToast('Sin cambios', 'info'); return; }
+                const { error: errUpdate } = await db_nube.from('faltas_cocina').update({ proveedor_id: elegido }).eq('id', faltaId);
+                if (errUpdate) throw errUpdate;
+                const nombreFinal = elegido === 'S/P' ? 'Sin proveedor' : (provs.find(p => p.id === elegido)?.nombre || elegido);
+                lanzarToast(`✅ "${nombreLimpio}" asignada a ${nombreFinal}`, 'success');
+                await renderFaltasLocales();
+                await cargarProveedoresDesdeSupabase();
+                if (proveedorActivo) await cargarHojaInteractiva(proveedorActivo, proveedorNombre);
+            } catch (error) {
+                console.error('Error asignando proveedor:', error);
+                lanzarToast('Error: ' + error.message, 'error');
+            }
+        }
+
+        async function revisarHuerfanasDeUnaEnUna() {
+            try {
+                const { data: huerfanas, error } = await db_nube
+                    .from('faltas_cocina')
+                    .select('id, insumo')
+                    .or('proveedor_id.is.null,proveedor_id.eq.S/P')
+                    .order('fecha_anotado', { ascending: false });
+                if (error) throw error;
+                if (!huerfanas || huerfanas.length === 0) {
+                    Swal.fire({ icon: 'success', title: '✅ Todo en orden', text: 'No hay faltas sin proveedor.', confirmButtonColor: '#10b981' });
+                    return;
+                }
+                const { data: provs } = await db_nube.from('proveedores').select('id, nombre').order('nombre', { ascending: true });
+                if (!provs || provs.length === 0) {
+                    Swal.fire({ icon: 'warning', title: 'Sin proveedores', text: 'No hay proveedores.', confirmButtonColor: '#0284c7' });
+                    return;
+                }
+                const opciones = { 'S/P': '⚠️ Sin proveedor (saltar)' };
+                provs.forEach(p => { opciones[p.id] = p.nombre; });
+                let asignadas = 0, saltadas = 0;
+                for (let i = 0; i < huerfanas.length; i++) {
+                    const falta = huerfanas[i];
+                    const nombreLimpio = limpiarSufijosInsumo(falta.insumo);
+                    const { value: elegido, isDismissed } = await Swal.fire({
+                        title: `🏢 ${i + 1} de ${huerfanas.length}`,
+                        html: `
+                            <div style="text-align:left;font-size:14px;padding:4px;">
+                                <div style="background:#fef3c7;padding:10px 14px;border-radius:8px;margin-bottom:14px;">
+                                    <div style="font-size:11px;color:#92400e;text-transform:uppercase;font-weight:600;">Producto sin proveedor</div>
+                                    <div style="font-size:16px;font-weight:900;color:#1e293b;margin-top:2px;">${escapeHtml(nombreLimpio)}</div>
+                                </div>
+                            </div>
+                        `,
+                        input: 'select', inputOptions: opciones, inputPlaceholder: 'Selecciona proveedor',
+                        showCancelButton: true, confirmButtonText: '💾 Guardar y siguiente', cancelButtonText: 'Saltar',
+                        confirmButtonColor: '#0284c7', cancelButtonColor: '#94a3b8'
+                    });
+                    if (isDismissed || elegido === undefined || elegido === null || elegido === 'S/P') { saltadas++; continue; }
+                    try {
+                        await db_nube.from('faltas_cocina').update({ proveedor_id: elegido }).eq('id', falta.id);
+                        asignadas++;
+                    } catch (e) { console.error('Error asignando:', e); }
+                }
+                Swal.fire({
+                    icon: 'success', title: '✅ Revisión completada',
+                    html: `<div style="text-align:left;font-size:14px;"><p>✅ Asignadas: <strong>${asignadas}</strong></p>${saltadas > 0 ? `<p>⏭️ Saltadas: <strong>${saltadas}</strong></p>` : ''}</div>`,
+                    confirmButtonColor: '#10b981'
+                });
+                await renderFaltasLocales();
+                await cargarProveedoresDesdeSupabase();
+                if (proveedorActivo) await cargarHojaInteractiva(proveedorActivo, proveedorNombre);
+            } catch (error) {
+                console.error('Error revisando huérfanas:', error);
+                lanzarToast('Error: ' + error.message, 'error');
+            }
+        }
+
+        async function renderFaltasLocales() {
+            try {
+                const faltas = await obtenerFaltas();
+                const container = document.getElementById('contenedor-faltas-local');
+                if (!container) return;
+                container.innerHTML = '';
+                if (faltas.length === 0) {
+                    container.innerHTML = `<div class="text-center italic text-slate-400 text-xs py-2">No hay faltas apuntadas hoy.</div>`;
+                    actualizarAvisoHuerfanas(0);
+                    return;
+                }
+                let numHuerfanas = 0;
+                faltas.forEach((item) => {
+                    const insumoLimpio = limpiarSufijosInsumo(item.insumo);
+                    const esReincidente = (item.intentos || 0) > 0;
+                    const esUrgente = item.urgente === true;
+                    const sinProv = !item.proveedor_id || item.proveedor_id === 'S/P';
+                    if (sinProv) numHuerfanas++;
+                    let colorTexto = 'text-amber-600';
+                    let estiloFondo = 'bg-slate-50 border-slate-200';
+                    let icono = '⚠️';
+                    if (sinProv) { colorTexto = 'text-red-700'; estiloFondo = 'bg-red-50 border-red-400'; icono = '🚫'; }
+                    else if (esUrgente) { colorTexto = 'text-orange-600'; estiloFondo = 'bg-orange-50 border-orange-400'; icono = '🚨'; }
+                    else if (esReincidente) { colorTexto = 'text-red-600'; estiloFondo = 'bg-red-50 border-red-300'; }
+                    const btnUrgente = `<button class="btn-urgente-falta ${esUrgente ? 'activo' : ''}" onclick="toggleUrgente(${item.id}, ${esUrgente})" title="${esUrgente ? 'Quitar urgencia' : 'Marcar como urgente'}">${esUrgente ? '🚨 URGENTE' : '⚡ URGENTE'}</button>`;
+                    const btnProv = `<button class="btn-prov-falta ${sinProv ? 'sin-prov' : ''}" onclick="abrirModalAsignarProveedor(${item.id})" title="${sinProv ? '⚠️ Asignar proveedor urgente' : 'Cambiar proveedor'}">${sinProv ? '🏢 ASIGNAR' : '🏢 PROVEEDOR'}</button>`;
+                    container.innerHTML += `
+                        <div class="flex justify-between items-center ${estiloFondo} border px-4 py-2.5 rounded-xl shadow-sm flex-wrap gap-2">
+                            <span class="text-sm font-bold ${colorTexto} flex-1 min-w-[120px]">${icono} ${escapeHtml(insumoLimpio)}</span>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                ${btnProv}
+                                ${btnUrgente}
+                                <button onclick="borrarFaltaLocal(${item.id})" class="text-xs bg-red-50 text-red-600 border border-red-200 px-2.5 py-1 rounded-lg font-bold hover:bg-red-600 hover:text-white transition-colors">Eliminar</button>
+                            </div>
+                        </div>
+                    `;
+                });
+                actualizarAvisoHuerfanas(numHuerfanas);
+            } catch (error) { console.error("Error renderizando faltas:", error); }
+        }
+
+        function actualizarAvisoHuerfanas(num) {
+            const aviso = document.getElementById('aviso-huerfanas');
+            const contador = document.getElementById('contador-huerfanas');
+            if (!aviso || !contador) return;
+            if (num > 0) { contador.textContent = num; aviso.classList.remove('hidden'); }
+            else aviso.classList.add('hidden');
+        }
+
+        async function borrarFaltaLocal(id) {
+            try {
+                await eliminarFalta(id);
+                lanzarToast("Falta eliminada.");
+                await renderFaltasLocales();
+                sincronizarConOficina('faltas', await obtenerFaltas());
+            } catch (error) { lanzarToast("Error al eliminar falta.", "error"); }
+        }
+
+        // 🔥 FALTA CON FUZZY: reemplaza la lógica antigua
+        async function registrarFaltaCocina() {
+            const input = document.getElementById('insumo-falta');
+            const valor = input.value.trim().toUpperCase();
+            if (!valor) { lanzarToast('Escribe el nombre de un producto', 'warning'); return; }
+            if (valor.length < 3) {
+                Swal.fire({ icon: 'warning', title: 'Texto muy corto', text: 'Escribe al menos 3 letras.', confirmButtonColor: '#0284c7' });
+                return;
+            }
+
+            try {
+                // 🧠 Procesar con fuzzy matching
+                const resultado = await procesarPedidoConFuzzy(valor, { silencioso: false, confirmarSugerencia: true });
+                if (!resultado.ok) {
+                    lanzarToast('No se pudo procesar la falta', 'warning');
+                    return;
+                }
+
+                const nombreFinal = resultado.producto.nombre_articulo || resultado.producto.nombre;
+                const provs = resultado.proveedores || ['S/P'];
+
+                // Verificar duplicado por nombre final
+                const faltas = await obtenerFaltas();
+                const existe = faltas.some(f => limpiarSufijosInsumo(f.insumo).toUpperCase() === nombreFinal.toUpperCase());
+                if (existe) {
+                    lanzarToast(`Ya está anotado: ${nombreFinal}`, 'warning');
+                    input.value = '';
+                    return;
+                }
+
+                // Insertar falta con el nombre corregido
+                const proveedorId = provs[0] || 'S/P';
+                const catalogoIdNum = parseInt(resultado.producto.id);
+                await db_nube.from('faltas_cocina').insert({
+                    insumo: nombreFinal,
+                    proveedor_id: proveedorId,
+                    catalogo_id: isNaN(catalogoIdNum) ? null : catalogoIdNum,
+                    intentos: 0,
+                    urgente: false
+                });
+
+                input.value = '';
+
+                if (proveedorId === 'S/P') {
+                    lanzarToast(`⚠️ "${nombreFinal}" añadida SIN proveedor. Pulsa 🏢 ASIGNAR.`, 'warning');
+                } else if (resultado.sugerencia) {
+                    lanzarToast(`✅ "${nombreFinal}" → ${proveedorId} (corregido automáticamente)`, 'success');
+                } else {
+                    lanzarToast(`✅ "${nombreFinal}" → ${proveedorId}`, 'success');
+                }
+
+                await renderFaltasLocales();
+                await cargarProveedoresDesdeSupabase();
+                sincronizarConOficina('faltas', await obtenerFaltas());
+            } catch (error) {
+                console.error('Error al registrar falta:', error);
+                lanzarToast('Error al registrar falta', 'error');
+            }
+        }
+
+        // ============================================================
+        // BLOQUE PEDIDOS
+        // ============================================================
+        async function cargarProveedoresDesdeSupabase() {
+            const container = document.getElementById('lista-proveedores');
+            if (!container) return;
+            container.innerHTML = '<div class="text-xs text-slate-400 p-2">⏳ Sincronizando...</div>';
+            try {
+                const { data: proveedores, error: errProv } = await db_nube.from('proveedores').select('id, nombre').order('nombre', { ascending: true });
+                if (errProv) throw errProv;
+                proveedoresCache = proveedores || [];
+                const { data: articulos } = await db_nube.from('articulos_habituales').select('proveedor_id');
+                const { data: faltas } = await db_nube.from('faltas_cocina').select('proveedor_id, urgente');
+                const contadores = {};
+                (articulos || []).forEach(a => { contadores[a.proveedor_id] = (contadores[a.proveedor_id] || 0) + 1; });
+                const contadoresFaltas = {};
+                const contadoresUrgentes = {};
+                (faltas || []).forEach(f => {
+                    if (f.proveedor_id && f.proveedor_id !== 'S/P') {
+                        contadoresFaltas[f.proveedor_id] = (contadoresFaltas[f.proveedor_id] || 0) + 1;
+                        if (f.urgente === true) contadoresUrgentes[f.proveedor_id] = (contadoresUrgentes[f.proveedor_id] || 0) + 1;
+                    }
+                });
+                const badgeCont = document.getElementById('badge-num-prov');
+                if (badgeCont) badgeCont.textContent = proveedores?.length || 0;
+                container.innerHTML = '';
+                if (!proveedores || proveedores.length === 0) {
+                    container.innerHTML = '<div class="text-xs text-slate-400 p-2">Sin proveedores.</div>';
+                    return;
+                }
+                proveedores.forEach(p => {
+                    const numArt = contadores[p.id] || 0;
+                    const numFaltas = contadoresFaltas[p.id] || 0;
+                    const numUrgentes = contadoresUrgentes[p.id] || 0;
+                    const safeId = `btn-prov-${String(p.id).replace(/[^a-zA-Z0-9]/g, '_')}`;
+                    let badgeFaltas = '';
+                    if (numUrgentes > 0) badgeFaltas = `<span class="text-[10px] bg-red-600 text-white px-2 py-0.5 rounded-full font-black ml-1 animate-pulse">🚨 ${numUrgentes}</span>`;
+                    else if (numFaltas > 0) badgeFaltas = `<span class="text-[10px] bg-amber-500 text-white px-2 py-0.5 rounded-full font-black ml-1">🔔 ${numFaltas}</span>`;
+                    container.innerHTML += `
+                        <button onclick="seleccionarProveedorYCambiar('${escapeHtml(p.id)}', '${escapeHtml(p.nombre)}')" id="${safeId}" class="prov-btn">
+                            <span>🏢 ${escapeHtml(p.nombre)} ${badgeFaltas}</span>
+                            <span class="text-xs ${numArt > 0 ? 'text-blue-600 font-bold' : 'text-slate-400'}">${numArt}</span>
+                        </button>
+                    `;
+                });
+            } catch (error) {
+                console.error('Error cargando proveedores:', error);
+                container.innerHTML = `<div class="text-xs text-red-500 p-2">❌ Error: ${escapeHtml(error.message || 'desconocido')}</div>`;
+            }
+        }
+
+        async function seleccionarProveedorYCambiar(provId, provNombre) {
+            await cargarHojaInteractiva(provId, provNombre);
+            if (window.innerWidth < 768) {
+                cerrarAcordeon('prov');
+                setTimeout(() => {
+                    const target = document.getElementById('nombre-proveedor-activo');
+                    if (!target) return;
+                    const y = target.getBoundingClientRect().top + window.pageYOffset - 90;
+                    window.scrollTo({ top: y, behavior: 'smooth' });
+                }, 150);
+            }
+        }
+
+        async function cargarHojaInteractiva(provId, provNombre) {
+            proveedorActivo = provId;
+            proveedorNombre = provNombre;
+            textoBusqueda = '';
+            const buscador = document.getElementById('buscador');
+            if (buscador) buscador.value = '';
+            document.querySelectorAll('#lista-proveedores button').forEach(b => b.classList.remove('active'));
+            const safeBtnId = `btn-prov-${String(provId).replace(/[^a-zA-Z0-9]/g, '_')}`;
+            const btn = document.getElementById(safeBtnId);
+            if (btn) btn.classList.add('active');
+            document.getElementById('nombre-proveedor-activo').innerText = `🏢 ${provNombre}`;
+            document.getElementById('info-proveedor-activo').innerText = 'Cargando plantilla y faltas...';
+            const contenedor = document.getElementById('contenedor-ingredientes');
+            contenedor.innerHTML = '<div class="text-center italic text-slate-400 text-sm py-12">⏳ Descargando artículos y faltas...</div>';
+            try {
+                const [resArt, resFaltas] = await Promise.all([
+                    db_nube.from('articulos_habituales').select('*').eq('proveedor_id', provId).order('nombre_articulo', { ascending: true }),
+                    db_nube.from('faltas_cocina').select('*').eq('proveedor_id', provId).order('fecha_anotado', { ascending: false })
+                ]);
+                if (resArt.error) throw resArt.error;
+                articulosCargados = resArt.data || [];
+                faltasCargadas = resFaltas.data || [];
+                const numFaltas = faltasCargadas.length;
+                const numFaltasReincidentes = faltasCargadas.filter(f => (f.intentos || 0) > 0).length;
+                const numUrgentes = faltasCargadas.filter(f => f.urgente === true).length;
+                let infoTexto = `${articulosCargados.length} artículos`;
+                if (numFaltas > 0) {
+                    infoTexto += ` · 🔔 ${numFaltas} faltas`;
+                    if (numFaltasReincidentes > 0) infoTexto += ` (${numFaltasReincidentes} reincidentes)`;
+                }
+                if (numUrgentes > 0) infoTexto += ` · 🚨 ${numUrgentes} URGENTES`;
+                document.getElementById('info-proveedor-activo').innerText = infoTexto;
+                document.getElementById('btn-add-articulo').classList.remove('hidden');
+                document.getElementById('contenedor-buscador').classList.remove('hidden');
+                Object.keys(seleccion).forEach(k => {
+                    if (k.startsWith('habitual_')) {
+                        const id = k.replace('habitual_', '');
+                        if (!articulosCargados.find(a => a.id.toString() === id)) delete seleccion[k];
+                    } else if (k.startsWith('falta_')) {
+                        const id = k.replace('falta_', '');
+                        if (!faltasCargadas.find(f => f.id.toString() === id)) delete seleccion[k];
+                    }
+                });
+                faltasCargadas.forEach(f => {
+                    const key = `falta_${f.id}`;
+                    if (seleccion[key] === undefined) seleccion[key] = 1;
+                });
+                renderIngredientes();
+                actualizarFooter();
+            } catch (error) {
+                console.error('Error cargando hoja:', error);
+                contenedor.innerHTML = `<div class="text-center text-red-500 py-12 text-sm">❌ Error: ${escapeHtml(error.message || 'desconocido')}</div>`;
+            }
+        }
+
+        function renderIngredientes() {
+            const container = document.getElementById('contenedor-ingredientes');
+            container.innerHTML = '';
+            const itemsUnificados = [];
+            faltasCargadas.forEach(f => {
+                const insumoLimpio = limpiarSufijosInsumo(f.insumo);
+                if (textoBusqueda && !insumoLimpio.toLowerCase().includes(textoBusqueda)) return;
+                itemsUnificados.push({
+                    tipo: 'falta', id: f.id, key: `falta_${f.id}`, nombre: insumoLimpio,
+                    unidadOriginal: f.unidad_defecto || 'UNIDADES', veces_pedido: 0,
+                    cantidad_habitual: 1, intentos: f.intentos || 0, urgente: f.urgente === true
+                });
+            });
+            articulosCargados.forEach(a => {
+                if (textoBusqueda && !a.nombre_articulo.toLowerCase().includes(textoBusqueda)) return;
+                itemsUnificados.push({
+                    tipo: 'habitual', id: a.id, key: `habitual_${a.id}`, nombre: a.nombre_articulo,
+                    unidadOriginal: a.unidad_defecto, veces_pedido: a.veces_pedido || 0,
+                    cantidad_habitual: a.cantidad_habitual || 1, intentos: 0, urgente: false
+                });
+            });
+            if (itemsUnificados.length === 0) {
+                if (textoBusqueda) {
+                    container.innerHTML = `<div class="text-center italic text-slate-400 text-sm py-12 px-4">No hay artículos que coincidan con "<strong>${escapeHtml(textoBusqueda)}</strong>"</div>`;
+                } else {
+                    container.innerHTML = '<div class="text-center italic text-slate-400 text-xs py-12 px-4">Esta plantilla está vacía.</div>';
+                }
+                return;
+            }
+            itemsUnificados.sort((a, b) => {
+                if (a.urgente && !b.urgente) return -1;
+                if (!a.urgente && b.urgente) return 1;
+                if (a.tipo !== b.tipo) return a.tipo === 'falta' ? -1 : 1;
+                if (a.tipo === 'falta') {
+                    if (a.intentos !== b.intentos) return b.intentos - a.intentos;
+                    return a.nombre.localeCompare(b.nombre);
+                }
+                return a.nombre.localeCompare(b.nombre);
+            });
+            itemsUnificados.forEach((item) => {
+                const key = item.key;
+                const seleccionado = seleccion[key] !== undefined;
+                const cantidadActual = seleccion[key] !== undefined ? seleccion[key] : '';
+                const esFalta = item.tipo === 'falta';
+                const esUrgente = esFalta && item.urgente === true;
+                const esReincidente = esFalta && item.intentos > 0;
+                const tieneHistorico = !esFalta && item.veces_pedido > 0;
+                let infoBadge = '';
+                if (esFalta) {
+                    if (esUrgente) infoBadge = `<span class="falta-badge urgente">🚨 URGENTE</span>`;
+                    else if (esReincidente) infoBadge = `<span class="falta-badge reincidente">🔔 x${item.intentos}</span>`;
+                    else infoBadge = `<span class="falta-badge">🔔 FALTA</span>`;
+                } else if (tieneHistorico) {
+                    infoBadge = `<span class="hist-badge">📊 ${item.veces_pedido}x</span>`;
+                } else {
+                    infoBadge = `<span class="hist-badge nuevo">🆕</span>`;
+                }
+                let rowClass = 'art-row';
+                if (seleccionado) rowClass += ' seleccionado';
+                if (esFalta) {
+                    rowClass += ' es-falta';
+                    if (esReincidente) rowClass += ' reincidente';
+                    if (esUrgente) rowClass += ' es-urgente';
+                } else if (tieneHistorico) {
+                    rowClass += ' tiene-historico';
+                }
+                let colorNombre = '#1e293b';
+                if (esUrgente) colorNombre = '#dc2626';
+                else if (esReincidente) colorNombre = '#dc2626';
+                else if (esFalta) colorNombre = '#92400e';
+                const btnUrgente = `<button class="btn-urgente" onclick="abrirModalUrgente('${key}')" title="Pedir a otro proveedor">⚡ URG</button>`;
+                container.innerHTML += `
+                    <div class="${rowClass}" data-key="${key}" data-nombre="${escapeHtml(item.nombre).toLowerCase()}">
+                        <input type="checkbox" class="art-check" ${seleccionado ? 'checked' : ''} onchange="toggleSeleccion('${key}')">
+                        <div class="flex-1 min-w-[120px]">
+                            <div class="text-sm font-bold tracking-tight uppercase" style="color:${colorNombre};">
+                                ${esUrgente ? '🚨 ' : ''}${escapeHtml(item.nombre)}
+                            </div>
+                            <div class="flex items-center gap-2 mt-1 flex-wrap">
+                                <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">${escapeHtml(item.unidadOriginal)}</span>
+                                ${infoBadge}
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <input type="number" class="art-cant" min="0" step="1" value="${cantidadActual}" placeholder="0"
+                                onchange="cambiarCantidad('${key}', this.value)" oninput="cambiarCantidad('${key}', this.value)">
+                            <div class="flex gap-1">
+                                <button class="btn-q" onclick="cantidadRapida('${key}', 1)">+1</button>
+                                <button class="btn-q" onclick="cantidadRapida('${key}', 5)">+5</button>
+                                <button class="btn-q" onclick="cantidadRapida('${key}', 10)">+10</button>
+                            </div>
+                            ${btnUrgente}
+                            ${item.tipo === 'habitual' ? `<button class="btn-eliminar" onclick="eliminarIngrediente(${item.id}, '${escapeHtml(item.nombre).replace(/'/g, "\\'")}')" title="Eliminar">🗑️</button>` : ''}
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        async function abrirModalUrgente(key) {
+            let item = null;
+            if (key.startsWith('falta_')) {
+                const id = key.replace('falta_', '');
+                const falta = faltasCargadas.find(f => f.id.toString() === id);
+                if (falta) item = { nombre: limpiarSufijosInsumo(falta.insumo), unidad: 'UNIDADES', tipo: 'falta', faltaId: falta.id };
+            } else if (key.startsWith('habitual_')) {
+                const id = key.replace('habitual_', '');
+                const art = articulosCargados.find(a => a.id.toString() === id);
+                if (art) item = { nombre: art.nombre_articulo, unidad: art.unidad_defecto, tipo: 'habitual', habitualId: art.id };
+            }
+            if (!item) { lanzarToast('No se encontró el artículo', 'error'); return; }
+            let proveedorSugerido = null;
+            try {
+                const { data: otrosProvs } = await db_nube.from('articulos_habituales').select('proveedor_id').eq('nombre_articulo', item.nombre);
+                if (otrosProvs && otrosProvs.length > 0) {
+                    const candidatos = otrosProvs.map(o => o.proveedor_id).filter(p => p && p !== proveedorActivo);
+                    if (candidatos.length > 0) proveedorSugerido = candidatos[0];
+                }
+            } catch (e) {}
+            const provsDisponibles = proveedoresCache.filter(p => p.id !== proveedorActivo);
+            let opcionesHTML = '<option value="">— Selecciona proveedor —</option>';
+            provsDisponibles.forEach(p => {
+                const selected = (proveedorSugerido === p.id) ? 'selected' : '';
+                opcionesHTML += `<option value="${escapeHtml(p.id)}" ${selected}>${escapeHtml(p.nombre)}${proveedorSugerido === p.id ? ' ⭐' : ''}</option>`;
+            });
+            const { value: formValues } = await Swal.fire({
+                title: '⚡ Pedido URGENTE',
+                confirmButtonColor: '#dc2626', cancelButtonColor: '#64748b',
+                showCancelButton: true, confirmButtonText: '⚡ Pedir urgente', cancelButtonText: 'Cancelar',
+                html: `
+                    <div style="text-align:left; font-size:14px; padding:4px;">
+                        <div style="background:#fef2f2; border-left:4px solid #dc2626; padding:10px 14px; border-radius:8px; margin-bottom:14px;">
+                            <div style="font-size:11px; color:#991b1b; font-weight:600; text-transform:uppercase;">Producto</div>
+                            <div style="font-size:16px; font-weight:900; color:#1e293b; margin-top:2px;">${escapeHtml(item.nombre)}</div>
+                            <div style="font-size:11px; color:#64748b; margin-top:4px;">Habitual: <strong>${escapeHtml(proveedorNombre)}</strong></div>
+                        </div>
+                        <label style="display:block; font-size:12px; font-weight:700; color:#475569; margin-bottom:4px;">Proveedor alt *</label>
+                        <select id="urg-proveedor" style="width:100%; padding:10px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px; background:#f8fafc; font-weight:600;">${opcionesHTML}</select>
+                        <label style="display:block; font-size:12px; font-weight:700; color:#475569; margin-top:12px; margin-bottom:4px;">Cantidad *</label>
+                        <div style="display:flex; gap:8px; align-items:center;">
+                            <input id="urg-cantidad" type="number" min="1" value="1" style="width:100px; padding:10px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px; text-align:center; font-weight:700;">
+                            <span style="font-size:13px; color:#64748b;">${escapeHtml(item.unidad)}</span>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:8px; margin-top:14px; padding:10px; background:#fef2f2; border-radius:8px;">
+                            <input type="checkbox" id="urg-etiqueta" checked style="width:18px; height:18px; accent-color:#dc2626; cursor:pointer;">
+                            <label for="urg-etiqueta" style="font-size:13px; font-weight:600; color:#991b1b; cursor:pointer;">Marcar como <strong>[URGENTE]</strong></label>
+                        </div>
+                    </div>
+                `,
+                didOpen: () => { document.getElementById('urg-cantidad')?.focus(); },
+                preConfirm: () => {
+                    const provAlt = document.getElementById('urg-proveedor').value;
+                    const cant = parseInt(document.getElementById('urg-cantidad').value) || 0;
+                    const etiqueta = document.getElementById('urg-etiqueta').checked;
+                    if (!provAlt) { Swal.showValidationMessage('⚠️ Selecciona proveedor'); return false; }
+                    if (cant <= 0) { Swal.showValidationMessage('⚠️ Cantidad > 0'); return false; }
+                    return { proveedorAlt: provAlt, cantidad: cant, etiqueta };
+                }
+            });
+            if (!formValues) return;
+            try {
+                const prefijo = formValues.etiqueta ? '[URGENTE] ' : '';
+                const detalle = `${prefijo}[${formValues.cantidad} ${item.unidad}] ${item.nombre}`;
+                const nuevoItem = {
+                    id: generarIdUnico(),
+                    detalle: detalle,
+                    proveedor_id: formValues.proveedorAlt,
+                    estado: "PENDIENTE",
+                    fecha_registro: new Date().toISOString(),
+                    fecha_entrega_esperada: calcularFechaHoy()
+                };
+                const { error: errInsert } = await db_nube.from('cesta_pedidos').insert([nuevoItem]);
+                if (errInsert) throw errInsert;
+                if (item.tipo === 'falta' && item.faltaId) {
+                    await db_nube.from('faltas_cocina').delete().eq('id', item.faltaId);
+                    delete seleccion[key];
+                }
+                lanzarToast(`⚡ "${item.nombre}" movida a ${formValues.proveedorAlt}`, 'success');
+                await cargarProveedoresDesdeSupabase();
+                await renderFaltasLocales();
+                if (proveedorActivo) await cargarHojaInteractiva(proveedorActivo, proveedorNombre);
+            } catch (error) {
+                console.error('Error urgente:', error);
+                lanzarToast('❌ Error: ' + error.message, 'error');
+            }
+        }
+
+        function toggleSeleccion(key) {
+            if (seleccion[key] !== undefined) {
+                delete seleccion[key];
+            } else {
+                if (key.startsWith('habitual_')) {
+                    const id = key.replace('habitual_', '');
+                    const art = articulosCargados.find(a => a.id.toString() === id);
+                    const cant = (art && art.cantidad_habitual && art.cantidad_habitual > 0) ? art.cantidad_habitual : 1;
+                    seleccion[key] = cant;
+                } else {
+                    seleccion[key] = 1;
+                }
+            }
+            renderIngredientes();
+            actualizarFooter();
+        }
+
+        function cambiarCantidad(key, valor) {
+            const cant = parseFloat(valor) || 0;
+            if (cant > 0) seleccion[key] = cant;
+            else delete seleccion[key];
+            const row = document.querySelector(`.art-row[data-key="${key}"]`);
+            if (row) {
+                const checkbox = row.querySelector('.art-check');
+                if (cant > 0 && checkbox && !checkbox.checked) { checkbox.checked = true; row.classList.add('seleccionado'); }
+                else if (cant <= 0 && checkbox && checkbox.checked) { checkbox.checked = false; row.classList.remove('seleccionado'); }
+            }
+            actualizarFooter();
+        }
+
+        function cantidadRapida(key, cantidad) {
+            const actual = parseFloat(seleccion[key]) || 0;
+            const nueva = actual + cantidad;
+            seleccion[key] = nueva;
+            const row = document.querySelector(`.art-row[data-key="${key}"]`);
+            if (row) {
+                const input = row.querySelector('.art-cant');
+                if (input) input.value = nueva;
+                const checkbox = row.querySelector('.art-check');
+                if (checkbox && !checkbox.checked) { checkbox.checked = true; row.classList.add('seleccionado'); }
+            }
+            actualizarFooter();
+        }
+
+        function limpiarSeleccion() {
+            seleccion = {};
+            renderIngredientes();
+            actualizarFooter();
+            lanzarToast('🧹 Selección limpiada');
+        }
+
+        function actualizarFooter() {
+            const keys = Object.keys(seleccion);
+            const numSeleccionados = keys.length;
+            const totalUnidades = keys.reduce((sum, k) => sum + (parseFloat(seleccion[k]) || 0), 0);
+            document.getElementById('contador-seleccionados').textContent = numSeleccionados;
+            document.getElementById('total-unidades').textContent = totalUnidades;
+            const footer = document.getElementById('footer-sticky');
+            if (numSeleccionados > 0 && tabActual === 'pedidos') footer.classList.add('visible');
+            else footer.classList.remove('visible');
+        }
+
+        function filtrarArticulos() {
+            const input = document.getElementById('buscador');
+            textoBusqueda = input.value.trim().toLowerCase();
+            renderIngredientes();
+        }
+
+        function toggleFormNuevoArticulo() {
+            const form = document.getElementById('form-nuevo-articulo');
+            form.classList.toggle('hidden');
+            if (!form.classList.contains('hidden')) document.getElementById('nuevo-nombre-articulo').focus();
+        }
+
+        async function agregarIngredienteASupabase() {
+            const input = document.getElementById('nuevo-nombre-articulo');
+            const select = document.getElementById('nueva-unidad-articulo');
+            const nombre = input.value.trim().toUpperCase();
+            const unidad = select.value;
+            if (!nombre) { lanzarToast("Escribe un nombre", "warning"); return; }
+            if (articulosCargados.some(i => i.nombre_articulo.toUpperCase() === nombre)) {
+                lanzarToast("Ya existe en esta plantilla.", "warning");
+                input.value = '';
+                return;
+            }
+            try {
+                const { error } = await db_nube.from('articulos_habituales').insert([{ proveedor_id: proveedorActivo, nombre_articulo: nombre, unidad_defecto: unidad }]);
+                if (error) throw error;
+                input.value = '';
+                lanzarToast(`✅ "${nombre}" añadido`, 'success');
+                await cargarHojaInteractiva(proveedorActivo, proveedorNombre);
+                document.getElementById('form-nuevo-articulo').classList.add('hidden');
+            } catch (error) { lanzarToast("❌ " + error.message, 'error'); }
+        }
+
+        async function eliminarIngrediente(id, nombre) {
+            if (!confirm(`¿Eliminar "${nombre}"?`)) return;
+            try {
+                const { error } = await db_nube.from('articulos_habituales').delete().eq('id', id);
+                if (error) throw error;
+                delete seleccion[`habitual_${id}`];
+                lanzarToast(`🗑️ "${nombre}" eliminado`, 'success');
+                await cargarHojaInteractiva(proveedorActivo, proveedorNombre);
+            } catch (error) { lanzarToast("❌ " + error.message, 'error'); }
+        }
+
+        async function enviarPedidoCentral() {
+            const keys = Object.keys(seleccion);
+            if (keys.length === 0) { lanzarToast("Selecciona al menos 1", "warning"); return; }
+            const lineasInyectar = [];
+            const faltasAEnviar = [];
+            keys.forEach(key => {
+                const cant = parseFloat(seleccion[key]) || 0;
+                if (cant <= 0) return;
+                if (key.startsWith('habitual_')) {
+                    const id = key.replace('habitual_', '');
+                    const art = articulosCargados.find(a => a.id.toString() === id);
+                    if (!art) return;
+                    lineasInyectar.push({
+                        id: generarIdUnico(),
+                        detalle: `[${cant} ${art.unidad_defecto}] ${art.nombre_articulo}`,
+                        proveedor_id: proveedorActivo,
+                        estado: "PENDIENTE",
+                        fecha_registro: new Date().toISOString(),
+                        fecha_entrega_esperada: calcularFechaManana()
+                    });
+                } else if (key.startsWith('falta_')) {
+                    const id = key.replace('falta_', '');
+                    const falta = faltasCargadas.find(f => f.id.toString() === id);
+                    if (!falta) return;
+                    const insumoLimpio = limpiarSufijosInsumo(falta.insumo);
+                    const prefijo = (falta.urgente === true) ? '[URGENTE] ' : '';
+                    lineasInyectar.push({
+                        id: generarIdUnico(),
+                        detalle: `${prefijo}[${cant} UNIDADES] ${insumoLimpio}`,
+                        proveedor_id: proveedorActivo,
+                        estado: "PENDIENTE",
+                        fecha_registro: new Date().toISOString(),
+                        fecha_entrega_esperada: (falta.urgente === true) ? calcularFechaHoy() : calcularFechaManana()
+                    });
+                    faltasAEnviar.push(falta.id);
+                }
+            });
+            if (lineasInyectar.length === 0) { lanzarToast("Introduce cantidad", "warning"); return; }
+            const btn = document.getElementById('btn-enviar-pedido');
+            const btnText = document.getElementById('btn-text');
+            if (btn && btnText) { btn.disabled = true; btnText.innerHTML = `<span class="spinner"></span> Verificando...`; }
+            try {
+                const { data: cestaActual, error: errCesta } = await db_nube.from('cesta_pedidos').select('detalle').neq('estado', 'RECIBIDO');
+                if (errCesta) throw errCesta;
+                const detallesExistentes = new Set((cestaActual || []).map(c => c.detalle.toUpperCase()));
+                const noDuplicados = lineasInyectar.filter(l => !detallesExistentes.has(l.detalle.toUpperCase()));
+                const duplicados = lineasInyectar.length - noDuplicados.length;
+                if (noDuplicados.length === 0) {
+                    lanzarToast(`⚠️ Los ${duplicados} ya están en cesta`, 'warning');
+                    if (btn && btnText) { btn.disabled = false; btnText.innerText = "⚡ Enviar a Compras"; }
+                    return;
+                }
+                const { error: errInsert } = await db_nube.from('cesta_pedidos').insert(noDuplicados);
+                if (errInsert) throw errInsert;
+                if (faltasAEnviar.length > 0) await db_nube.from('faltas_cocina').delete().in('id', faltasAEnviar);
+                const urg = noDuplicados.filter(l => l.detalle.toUpperCase().includes('[URGENTE]')).length;
+                lanzarToast(`✅ ${noDuplicados.length} enviados${duplicados > 0 ? ` · ⚠️ ${duplicados} dup` : ''}${urg > 0 ? ` · ⚡ ${urg} urg` : ''}`, 'success');
+                seleccion = {};
+                renderIngredientes();
+                actualizarFooter();
+                await cargarProveedoresDesdeSupabase();
+                await renderFaltasLocales();
+                if (proveedorActivo) await cargarHojaInteractiva(proveedorActivo, proveedorNombre);
+            } catch (error) {
+                console.error('Error enviando:', error);
+                lanzarToast("❌ " + error.message, 'error');
+            } finally {
+                if (btn && btnText) { btn.disabled = false; btnText.innerText = "⚡ Enviar a Compras"; }
+            }
+        }
+
+        // ============================================================
+        // BLOQUE ETIQUETAS
+        // ============================================================
+        function obtenerEtiquetasLocales() {
+            try { return JSON.parse(localStorage.getItem('fredware_etiquetas_locales')) || []; }
+            catch { return []; }
+        }
+
+        function obtenerEtiquetasHoyLocal() {
+            const todas = obtenerEtiquetasLocales();
+            const hoy = new Date().toISOString().split('T')[0];
+            return todas.filter(e => { const fecha = e.fecha_registro || e.fecha || ''; return fecha.includes(hoy); });
+        }
+
+        async function actualizarContadorEtiquetas() {
+            try {
+                const localesHoy = obtenerEtiquetasHoyLocal();
+                document.getElementById('total-etiquetas-dia').textContent = localesHoy.length;
+                await cargarListaEtiquetas();
+            } catch (error) { document.getElementById('total-etiquetas-dia').textContent = '?'; }
+        }
+
+        async function cargarListaEtiquetas() {
+            const container = document.getElementById('lista-etiquetas-dia');
+            try {
+                const etiquetasHoy = obtenerEtiquetasHoyLocal();
+                if (etiquetasHoy.length === 0) {
+                    container.innerHTML = `<div class="text-center text-slate-400 py-4 text-sm">No hay etiquetas hoy</div>`;
+                    return;
+                }
+                let html = '';
+                etiquetasHoy.slice(0, 20).forEach((e, index) => {
+                    const sincronizado = e.sync_supabase ? '☁️' : '📡';
+                    html += `
+                        <div class="etiqueta-card">
+                            <div class="flex flex-col">
+                                <span class="etiqueta-producto">${escapeHtml(e.producto || 'S/P')}</span>
+                                <span class="etiqueta-fecha">${escapeHtml(e.unidad || '1')} - ${escapeHtml(e.fecha || '')}</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs">${sincronizado}</span>
+                                <span class="bg-purple-100 text-purple-800 text-xs px-2 py-1 rounded-full">#${index + 1}</span>
+                            </div>
+                        </div>
+                    `;
+                });
+                if (etiquetasHoy.length > 20) html += `<div class="text-center text-slate-400 text-xs py-2">... y ${etiquetasHoy.length - 20} más</div>`;
+                container.innerHTML = html;
+            } catch (error) { container.innerHTML = `<div class="text-center text-red-500 py-4 text-sm">Error</div>`; }
+        }
+
+        function limpiarEtiquetasLocalesHoy() {
+            try {
+                const todas = obtenerEtiquetasLocales();
+                const hoy = new Date().toISOString().split('T')[0];
+                const filtradas = todas.filter(e => { const fecha = e.fecha_registro || e.fecha || ''; return !fecha.includes(hoy); });
+                localStorage.setItem('fredware_etiquetas_locales', JSON.stringify(filtradas));
+                return true;
+            } catch (error) { return false; }
+        }
+
+        async function guardarEtiquetaSupabase(etiqueta) {
+            try {
+                if (!etiqueta.id_local) etiqueta.id_local = Date.now() + '_' + Math.random().toString(36).substring(2, 6);
+                const { error } = await db_nube.from('etiquetas_diarias').insert({
+                    producto: etiqueta.producto || 'S/P',
+                    unidad: etiqueta.unidad || '1',
+                    fecha: etiqueta.fecha || new Date().toISOString().split('T')[0],
+                    texto_qr: etiqueta.texto_qr || '',
+                    fecha_registro: etiqueta.fecha_registro || new Date().toISOString(),
+                    proveedor: etiqueta.proveedor || 'S/P',
+                    cantidad: etiqueta.cantidad || 1,
+                    sync_supabase: true, sync_local: true
+                });
+                if (error) return false;
+                let locales = obtenerEtiquetasLocales();
+                const idx = locales.findIndex(e => e.id_local === etiqueta.id_local);
+                if (idx !== -1) { locales[idx].sync_supabase = true; localStorage.setItem('fredware_etiquetas_locales', JSON.stringify(locales)); }
+                return true;
+            } catch { return false; }
+        }
+
+        async function guardarEtiquetasSupabase() {
+            const btn = document.querySelector(".btn-guardar-supabase");
+            const textoOriginal =
