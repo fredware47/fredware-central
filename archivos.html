@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📁 Fredware - Mis Archivos</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%231e293b'/%3E%3Ctext x='50' y='68' font-size='50' text-anchor='middle' fill='%23fbbf24' font-family='Arial'%3E📁%3C/text%3E%3C/svg%3E">
+<meta name="theme-color" content="#1e293b">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="shared-core.js"></script>
+<style>
+  * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+
+  .archivo-card {
+    background: white; border: 1px solid #e2e8f0;
+    border-radius: 12px; padding: 12px 14px;
+    display: flex; align-items: center; gap: 12px;
+    transition: all 0.15s;
+  }
+  .archivo-card:hover { border-color: #cbd5e1; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+
+  .archivo-icono {
+    width: 42px; height: 42px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; flex-shrink: 0;
+    background: #f1f5f9; color: #475569;
+  }
+  .archivo-icono.pdf   { background: #fee2e2; color: #dc2626; }
+  .archivo-icono.word  { background: #dbeafe; color: #1d4ed8; }
+  .archivo-icono.excel { background: #d1fae5; color: #047857; }
+  .archivo-icono.img   { background: #f3e8ff; color: #7c3aed; }
+  .archivo-icono.txt   { background: #fef3c7; color: #92400e; }
+  .archivo-icono.otro  { background: #f1f5f9; color: #475569; }
+
+  .archivo-info { flex: 1; min-width: 0; }
+  .archivo-nombre {
+    font-weight: 700; font-size: 13px; color: #1e293b;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .archivo-meta {
+    font-size: 11px; color: #94a3b8;
+    display: flex; gap: 8px; margin-top: 3px; flex-wrap: wrap;
+    align-items: center;
+  }
+  .archivo-acciones { display: flex; gap: 4px; flex-shrink: 0; }
+
+  .badge-tipo {
+    display: inline-block; padding: 1px 8px; border-radius: 10px;
+    font-size: 9px; font-weight: 800; letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .badge-tipo.pdf   { background: #fee2e2; color: #991b1b; }
+  .badge-tipo.word  { background: #dbeafe; color: #1e40af; }
+  .badge-tipo.excel { background: #d1fae5; color: #065f46; }
+  .badge-tipo.img   { background: #f3e8ff; color: #6b21a8; }
+  .badge-tipo.txt   { background: #fef3c7; color: #92400e; }
+  .badge-tipo.otro  { background: #f1f5f9; color: #475569; }
+
+  .btn-icon {
+    background: none; border: none; cursor: pointer;
+    padding: 5px 8px; border-radius: 6px; font-size: 14px;
+    transition: all 0.15s;
+  }
+  .btn-icon:hover { background: #f1f5f9; }
+  .btn-icon.danger:hover { background: #fee2e2; }
+  .btn-icon.info:hover { background: #dbeafe; }
+  .btn-icon.success:hover { background: #d1fae5; }
+
+  .zona-upload {
+    border: 2px dashed #cbd5e1; border-radius: 12px;
+    padding: 20px; text-align: center; cursor: pointer;
+    transition: all 0.2s; background: #fafbfc;
+  }
+  .zona-upload:hover { border-color: #1e293b; background: #f8fafc; }
+  .zona-upload.arrastrando {
+    border-color: #1e293b; background: #e2e8f0; transform: scale(1.01);
+  }
+
+  .barra-progreso {
+    height: 6px; background: #e2e8f0; border-radius: 3px;
+    overflow: hidden; margin-top: 8px; display: none;
+  }
+  .barra-progreso.visible { display: block; }
+  .barra-progreso-fill {
+    height: 100%; background: #1e293b; width: 0%;
+    transition: width 0.2s;
+  }
+
+  .filtro-chip {
+    padding: 6px 14px; border-radius: 20px; border: 1px solid #cbd5e1;
+    background: white; cursor: pointer; font-size: 12px;
+    font-weight: 600; transition: all 0.15s; color: #475569;
+  }
+  .filtro-chip:hover { border-color: #1e293b; }
+  .filtro-chip.active { background: #1e293b; color: white; border-color: #1e293b; }
+
+  .loading-spinner {
+    display: inline-block; width: 16px; height: 16px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-radius: 50%; border-top-color: white;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen pb-24 font-sans">
+
+<header class="bg-white border-b border-slate-300 py-4 px-5 sticky top-0 z-50 shadow-sm">
+  <div class="max-w-3xl mx-auto flex justify-between items-center flex-wrap gap-3">
+    <div class="flex items-center space-x-3">
+      <span class="text-3xl">📁</span>
+      <div>
+        <h1 class="text-lg font-black tracking-tight">MIS ARCHIVOS</h1>
+        <p class="text-xs text-slate-500 font-bold tracking-wider uppercase">Word · Excel · PDF</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2 flex-wrap">
+      <button id="btn-cocinero" class="bg-slate-100 hover:bg-slate-200 px-4 py-2 rounded-xl text-xs font-bold transition-all"></button>
+      <button onclick="cargarArchivos()" class="bg-slate-200 hover:bg-slate-300 px-3 py-2 rounded-xl text-xs font-bold transition-all">🔄</button>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-3xl mx-auto w-full px-4 mt-5 space-y-4">
+
+  <!-- SUBIR -->
+  <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+    <div class="flex justify-between items-center mb-3 flex-wrap gap-2">
+      <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+        📎 Archivos
+        <span id="contador-archivos" class="bg-slate-100 text-slate-700 text-xs px-2 py-0.5 rounded-full font-bold">0</span>
+      </h2>
+      <button onclick="abrirSelector()" class="bg-slate-900 hover:bg-slate-700 text-white font-bold text-xs px-3 py-2 rounded-lg transition-all">
+        ➕ Subir archivo
+      </button>
+    </div>
+
+    <div id="zona-upload" class="zona-upload mb-3">
+      <div style="font-size:32px; margin-bottom:4px;">📄📊📝</div>
+      <div style="font-size:13px; font-weight:700; color:#475569;">Arrastra archivos aquí o pulsa "Subir archivo"</div>
+      <div style="font-size:11px; color:#94a3b8; margin-top:4px;">Máximo 20 MB · Word, Excel, PDF, imágenes, texto</div>
+      <div id="barra-progreso" class="barra-progreso">
+        <div id="barra-progreso-fill" class="barra-progreso-fill"></div>
+      </div>
+    </div>
+
+    <input type="file" id="input-archivo" multiple
+      accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.png,.jpg,.jpeg,.gif,.webp,.zip"
+      style="display:none;">
+
+    <div id="lista-archivos" class="space-y-2">
+      <div class="text-center text-slate-400 text-xs py-3">Cargando...</div>
+    </div>
+  </div>
+
+  <!-- FILTROS -->
+  <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+    <div class="flex flex-wrap gap-2 items-center">
+      <span class="text-xs font-bold text-slate-500 uppercase mr-1">Tipo:</span>
+      <button class="filtro-chip active" data-tipo="" onclick="setFiltroTipo('')">Todos</button>
+      <button class="filtro-chip" data-tipo="word" onclick="setFiltroTipo('word')">📝 Word</button>
+      <button class="filtro-chip" data-tipo="excel" onclick="setFiltroTipo('excel')">📊 Excel</button>
+      <button class="filtro-chip" data-tipo="pdf" onclick="setFiltroTipo('pdf')">📄 PDF</button>
+      <button class="filtro-chip" data-tipo="img" onclick="setFiltroTipo('img')">🖼️ Imágenes</button>
+    </div>
+    <div class="flex flex-wrap gap-2 items-center">
+      <span class="text-xs font-bold text-slate-500 uppercase mr-1">Buscar:</span>
+      <input id="buscador" type="text" placeholder="Nombre del archivo..."
+        oninput="renderArchivos()"
+        class="flex-1 min-w-[180px] text-sm bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5">
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ============================================================
+// APP DE ARCHIVOS - Reutiliza Supabase de shared-core.js
+// ============================================================
+const db = window.fredware.supabase;
+const BUCKET = 'archivos-usuario';   // ⚠️ crea este bucket en Supabase (público)
+
+let archivosGlobal = [];
+let filtroTipo = '';
+
+// Mapa de extensiones → categoría/icono/etiqueta
+const EXT_MAP = {
+  pdf:  { cat: 'pdf',   icono: '📄', label: 'PDF' },
+  doc:  { cat: 'word',  icono: '📝', label: 'DOC' },
+  docx: { cat: 'word',  icono: '📝', label: 'DOCX' },
+  xls:  { cat: 'excel', icono: '📊', label: 'XLS' },
+  xlsx: { cat: 'excel', icono: '📊', label: 'XLSX' },
+  csv:  { cat: 'excel', icono: '📊', label: 'CSV' },
+  txt:  { cat: 'txt',   icono: '📃', label: 'TXT' },
+  png:  { cat: 'img',   icono: '🖼️', label: 'PNG' },
+  jpg:  { cat: 'img',   icono: '🖼️', label: 'JPG' },
+  jpeg: { cat: 'img',   icono: '🖼️', label: 'JPEG' },
+  gif:  { cat: 'img',   icono: '🖼️', label: 'GIF' },
+  webp: { cat: 'img',   icono: '🖼️', label: 'WEBP' },
+  zip:  { cat: 'otro',  icono: '🗜️', label: 'ZIP' }
+};
+const CATS_OFFICE = ['word', 'excel'];
+
+// ---------- helpers ----------
+function toast(msg, tipo='success') { window.fredware.ui.toast(msg, tipo); }
+function esc(t) { return window.fredware.util.escapeHtml(t); }
+function pad(n) { return String(n).padStart(2,'0'); }
+
+function formatearFecha(f) {
+  if (!f) return '';
+  const d = new Date(f);
+  return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()}`;
+}
+function tiempoRelativo(iso) {
+  if (!iso) return '';
+  const dif = Math.floor((Date.now() - new Date(iso)) / 1000);
+  if (dif < 60) return 'ahora';
+  if (dif < 3600) return `hace ${Math.floor(dif/60)} min`;
+  if (dif < 86400) return `hace ${Math.floor(dif/3600)} h`;
+  if (dif < 604800) return `hace ${Math.floor(dif/86400)} d`;
+  return formatearFecha(iso);
+}
+function formatearBytes(bytes) {
+  if (!bytes) return '';
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+function infoArchivo(nombre, tipoMime) {
+  const ext = (nombre.split('.').pop() || '').toLowerCase();
+  if (EXT_MAP[ext]) return EXT_MAP[ext];
+  return { cat: 'otro', icono: '📎', label: ext.toUpperCase() || '?' };
+}
+function quitarExtension(n) { return n.replace(/\.[^.]+$/, ''); }
+
+// ---------- cargar ----------
+async function cargarArchivos() {
+  const cont = document.getElementById('lista-archivos');
+  try {
+    const { data, error } = await db
+      .from('archivos_usuario')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (error) throw error;
+    archivosGlobal = data || [];
+    document.getElementById('contador-archivos').textContent = archivosGlobal.length;
+    renderArchivos();
+  } catch (e) {
+    console.error(e);
+    cont.innerHTML = `<div class="text-center text-red-500 text-xs py-3">❌ ${esc(e.message)}</div>`;
+  }
+}
+
+// ---------- render ----------
+function setFiltroTipo(t) {
+  filtroTipo = t;
+  document.querySelectorAll('[data-tipo]').forEach(b =>
+    b.classList.toggle('active', b.dataset.tipo === t));
+  renderArchivos();
+}
+
+function renderArchivos() {
+  const cont = document.getElementById('lista-archivos');
+  const busq = (document.getElementById('buscador').value || '').toLowerCase().trim();
+
+  let filtrados = [...archivosGlobal];
+  if (filtroTipo) {
+    filtrados = filtrados.filter(a => infoArchivo(a.nombre, a.mime_type).cat === filtroTipo);
+  }
+  if (busq) filtrados = filtrados.filter(a => a.nombre.toLowerCase().includes(busq));
+
+  if (filtrados.length === 0) {
+    cont.innerHTML = `
+      <div class="text-center text-slate-400 text-xs py-4">
+        📭 Sin archivos${busq ? ' con esa búsqueda' : ''}
+      </div>`;
+    return;
+  }
+
+  cont.innerHTML = filtrados.map(a => {
+    const info = infoArchivo(a.nombre, a.mime_type);
+    const puedeVer = ['pdf','img','txt'].includes(info.cat) || CATS_OFFICE.includes(info.cat);
+    return `
+      <div class="archivo-card">
+        <div class="archivo-icono ${info.cat}">${info.icono}</div>
+        <div class="archivo-info">
+          <div class="archivo-nombre" title="${esc(a.nombre)}">${esc(a.nombre)}</div>
+          <div class="archivo-meta">
+            <span class="badge-tipo ${info.cat}">${info.label}</span>
+            ${a.tamaño_kb ? `<span>💾 ${formatearBytes(a.tamaño_kb*1024)}</span>` : ''}
+            ${a.autor ? `<span>👤 ${esc(a.autor)}</span>` : ''}
+            <span>🕐 ${tiempoRelativo(a.created_at)}</span>
+          </div>
+        </div>
+        <div class="archivo-acciones">
+          ${puedeVer ? `<button class="btn-icon info" onclick="verArchivo('${esc(a.url)}','${info.cat}','${esc(a.nombre)}')" title="Ver">👁️</button>` : ''}
+          <button class="btn-icon success" onclick="descargarArchivo('${esc(a.url)}','${esc(a.nombre)}')" title="Descargar">⬇️</button>
+          <button class="btn-icon danger" onclick="borrarArchivo(${a.id},'${esc(a.storage_path)}')" title="Borrar">🗑️</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ---------- ver archivo ----------
+function verArchivo(url, cat, nombre) {
+  if (cat === 'pdf' || cat === 'img' || cat === 'txt') {
+    window.open(url, '_blank');
+    return;
+  }
+  if (CATS_OFFICE.includes(cat)) {
+    // Visor de Microsoft Office Online (funciona con URL pública)
+    const visor = `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(url)}`;
+    Swal.fire({
+      title: esc(nombre),
+      html: `<iframe src="${visor}" style="width:100%; height:70vh; border:0; border-radius:8px;"></iframe>`,
+      width: '90%',
+      showCloseButton: true,
+      showConfirmButton: false
+    });
+    return;
+  }
+  descargarArchivo(url, nombre);
+}
+
+function descargarArchivo(url, nombre) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nombre;
+  a.target = '_blank';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+// ---------- subir ----------
+function abrirSelector() { document.getElementById('input-archivo').click(); }
+
+async function subirArchivos(files) {
+  if (!files || files.length === 0) return;
+
+  const barra = document.getElementById('barra-progreso');
+  const fill  = document.getElementById('barra-progreso-fill');
+  barra.classList.add('visible');
+
+  let ok = 0, err = 0;
+
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    fill.style.width = `${Math.round((i/files.length)*100)}%`;
+
+    if (file.size > 20 * 1024 * 1024) {
+      toast(`⚠️ ${file.name} supera 20 MB`, 'warning');
+      err++; continue;
+    }
+
+    try {
+      const timestamp = Date.now();
+      const nombreSeguro = quitarExtension(file.name).replace(/[^a-zA-Z0-9_-]/g,'_').substring(0,60);
+      const ext = (file.name.split('.').pop() || 'bin').toLowerCase();
+      const storagePath = `${timestamp}_${nombreSeguro}.${ext}`;
+
+      const { error: upErr } = await db.storage
+        .from(BUCKET)
+        .upload(storagePath, file, {
+          contentType: file.type || 'application/octet-stream',
+          cacheControl: '3600',
+          upsert: false
+        });
+      if (upErr) throw upErr;
+
+      const { data: urlData } = db.storage.from(BUCKET).getPublicUrl(storagePath);
+      const autor = localStorage.getItem('fredware_jefe_nombre') || null;
+
+      const { error: dbErr } = await db.from('archivos_usuario').insert([{
+        nombre: file.name,
+        storage_path: storagePath,
+        url: urlData.publicUrl,
+        mime_type: file.type || null,
+        tamaño_kb: Math.round(file.size / 1024),
+        autor
+      }]);
+      if (dbErr) throw dbErr;
+      ok++;
+    } catch (e) {
+      console.error(e);
+      toast(`❌ ${file.name}: ${e.message}`, 'error');
+      err++;
+    }
+  }
+
+  fill.style.width = '100%';
+  setTimeout(() => { barra.classList.remove('visible'); fill.style.width='0%'; }, 600);
+
+  if (ok) toast(`✅ ${ok} archivo${ok>1?'s':''} subido${ok>1?'s':''}${err?` · ${err} con error`:''}`);
+  await cargarArchivos();
+}
+
+// ---------- borrar ----------
+async function borrarArchivo(id, path) {
+  const ok = await Swal.fire({
+    title: '¿Borrar archivo?',
+    text: 'Se elimina definitivamente',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#dc2626',
+    confirmButtonText: 'Sí, borrar',
+    cancelButtonText: 'Cancelar'
+  });
+  if (!ok.isConfirmed) return;
+  try {
+    try { await db.storage.from(BUCKET).remove([path]); } catch(e) { console.warn(e); }
+    const { error } = await db.from('archivos_usuario').delete().eq('id', id);
+    if (error) throw error;
+    toast('🗑️ Borrado', 'info');
+    await cargarArchivos();
+  } catch (e) { toast('❌ ' + e.message, 'error'); }
+}
+
+// ---------- drag & drop ----------
+function setupDragDrop() {
+  const zona = document.getElementById('zona-upload');
+  const input = document.getElementById('input-archivo');
+
+  zona.addEventListener('click', () => input.click());
+  ['dragenter','dragover'].forEach(evt =>
+    zona.addEventListener(evt, e => { e.preventDefault(); zona.classList.add('arrastrando'); }));
+  ['dragleave','drop'].forEach(evt =>
+    zona.addEventListener(evt, e => { e.preventDefault(); zona.classList.remove('arrastrando'); }));
+  zona.addEventListener('drop', e => subirArchivos(e.dataTransfer.files));
+  input.addEventListener('change', e => { subirArchivos(e.target.files); input.value = ''; });
+}
+
+// ---------- nombre de usuario ----------
+function editarCocinero() {
+  const actual = localStorage.getItem('fredware_jefe_nombre') || '';
+  const nuevo = prompt('👤 ¿Quién eres?', actual);
+  if (nuevo !== null && nuevo.trim()) {
+    localStorage.setItem('fredware_jefe_nombre', nuevo.trim());
+    actualizarBotonCocinero();
+    toast('✅ Guardado como: ' + nuevo.trim());
+  }
+}
+function actualizarBotonCocinero() {
+  const nombre = localStorage.getItem('fredware_jefe_nombre') || '';
+  const btn = document.getElementById('btn-cocinero');
+  if (nombre) {
+    btn.innerHTML = '👤 ' + esc(nombre);
+    btn.className = 'bg-emerald-100 text-emerald-800 px-4 py-2 rounded-xl text-xs font-bold transition-all hover:bg-emerald-200';
+  } else {
+    btn.innerHTML = '👤 Poner nombre';
+    btn.className = 'bg-amber-100 text-amber-800 px-4 py-2 rounded-xl text-xs font-bold transition-all hover:bg-amber-200';
+  }
+}
+
+// ---------- init ----------
+document.getElementById('btn-cocinero').addEventListener('click', editarCocinero);
+document.addEventListener('DOMContentLoaded', () => {
+  actualizarBotonCocinero();
+  setupDragDrop();
+  cargarArchivos();
+});
+</script>
+</body>
+</html>
