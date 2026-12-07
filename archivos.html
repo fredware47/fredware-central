@@ -7,6 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%231e293b'/%3E%3Ctext x='50' y='68' font-size='50' text-anchor='middle' fill='%23fbbf24' font-family='Arial'%3E📁%3C/text%3E%3C/svg%3E">
 <meta name="theme-color" content="#1e293b">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="shared-core.js"></script>
@@ -21,6 +22,12 @@
     transition: all 0.15s;
   }
   .archivo-card:hover { border-color: #cbd5e1; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+  .archivo-card.seleccionado { border-color: #1e293b; background: #f8fafc; }
+
+  .archivo-check {
+    width: 20px; height: 20px; flex-shrink: 0;
+    accent-color: #1e293b; cursor: pointer;
+  }
 
   .archivo-icono {
     width: 42px; height: 42px; border-radius: 10px;
@@ -97,6 +104,27 @@
   .filtro-chip:hover { border-color: #1e293b; }
   .filtro-chip.active { background: #1e293b; color: white; border-color: #1e293b; }
 
+  .carpeta-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 14px; border-radius: 10px; border: 1px solid #cbd5e1;
+    background: white; cursor: pointer; font-size: 13px;
+    font-weight: 600; transition: all 0.15s; color: #1e293b;
+  }
+  .carpeta-chip:hover { border-color: #1e293b; transform: translateY(-1px); }
+  .carpeta-chip.active {
+    background: #1e293b; color: white; border-color: #1e293b;
+  }
+  .carpeta-chip .contador {
+    background: rgba(0,0,0,0.08); padding: 1px 8px; border-radius: 10px;
+    font-size: 10px; font-weight: 700;
+  }
+  .carpeta-chip.active .contador { background: rgba(255,255,255,0.2); }
+  .carpeta-chip .btn-carpeta-edit {
+    background: none; border: none; cursor: pointer;
+    color: inherit; opacity: 0.5; padding: 0 2px; font-size: 12px;
+  }
+  .carpeta-chip .btn-carpeta-edit:hover { opacity: 1; }
+
   .loading-spinner {
     display: inline-block; width: 16px; height: 16px;
     border: 2px solid rgba(255,255,255,0.3);
@@ -104,6 +132,22 @@
     animation: spin 0.8s linear infinite;
   }
   @keyframes spin { to { transform: rotate(360deg); } }
+
+  .barra-seleccion {
+    background: #1e293b; color: white;
+    padding: 10px 14px; border-radius: 12px;
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    font-size: 13px; font-weight: 600;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  }
+  .barra-seleccion button {
+    background: rgba(255,255,255,0.15); border: none; color: white;
+    padding: 6px 12px; border-radius: 8px; cursor: pointer;
+    font-size: 12px; font-weight: 700; transition: all 0.15s;
+  }
+  .barra-seleccion button:hover { background: rgba(255,255,255,0.25); }
+  .barra-seleccion button.danger { background: #dc2626; }
+  .barra-seleccion button.danger:hover { background: #b91c1c; }
 </style>
 </head>
 <body class="bg-slate-100 text-slate-900 min-h-screen pb-24 font-sans">
@@ -114,17 +158,30 @@
       <span class="text-3xl">📁</span>
       <div>
         <h1 class="text-lg font-black tracking-tight">MIS ARCHIVOS</h1>
-        <p class="text-xs text-slate-500 font-bold tracking-wider uppercase">Word · Excel · PDF</p>
+        <p class="text-xs text-slate-500 font-bold tracking-wider uppercase">Word · Excel · PDF · Carpetas</p>
       </div>
     </div>
     <div class="flex items-center gap-2 flex-wrap">
       <button id="btn-cocinero" class="bg-slate-100 hover:bg-slate-200 px-4 py-2 rounded-xl text-xs font-bold transition-all"></button>
-      <button onclick="cargarArchivos()" class="bg-slate-200 hover:bg-slate-300 px-3 py-2 rounded-xl text-xs font-bold transition-all">🔄</button>
+      <button onclick="cargarTodo()" class="bg-slate-200 hover:bg-slate-300 px-3 py-2 rounded-xl text-xs font-bold transition-all">🔄</button>
     </div>
   </div>
 </header>
 
 <main class="max-w-3xl mx-auto w-full px-4 mt-5 space-y-4">
+
+  <!-- CARPETAS -->
+  <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+    <div class="flex justify-between items-center mb-3 flex-wrap gap-2">
+      <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wider">📁 Carpetas</h2>
+      <button onclick="crearCarpeta()" class="bg-slate-900 hover:bg-slate-700 text-white font-bold text-xs px-3 py-2 rounded-lg transition-all">
+        ➕ Nueva carpeta
+      </button>
+    </div>
+    <div id="lista-carpetas" class="flex flex-wrap gap-2">
+      <div class="text-slate-400 text-xs">Cargando...</div>
+    </div>
+  </div>
 
   <!-- SUBIR -->
   <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
@@ -138,10 +195,12 @@
       </button>
     </div>
 
+    <div id="carpeta-destino-info" class="text-xs text-slate-500 mb-2"></div>
+
     <div id="zona-upload" class="zona-upload mb-3">
       <div style="font-size:32px; margin-bottom:4px;">📄📊📝</div>
       <div style="font-size:13px; font-weight:700; color:#475569;">Arrastra archivos aquí o pulsa "Subir archivo"</div>
-      <div style="font-size:11px; color:#94a3b8; margin-top:4px;">Máximo 20 MB · Word, Excel, PDF, imágenes, texto</div>
+      <div style="font-size:11px; color:#94a3b8; margin-top:4px;">Máximo 20 MB · Word, Excel, PDF, imágenes, texto, ZIP</div>
       <div id="barra-progreso" class="barra-progreso">
         <div id="barra-progreso-fill" class="barra-progreso-fill"></div>
       </div>
@@ -172,21 +231,46 @@
         oninput="renderArchivos()"
         class="flex-1 min-w-[180px] text-sm bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5">
     </div>
+    <div class="flex flex-wrap gap-2 items-center justify-between">
+      <div class="flex gap-2 items-center">
+        <button onclick="seleccionarTodos()" class="text-xs font-bold text-slate-600 hover:text-slate-900 underline">
+          ☑️ Seleccionar todos
+        </button>
+        <button onclick="deseleccionarTodos()" class="text-xs font-bold text-slate-600 hover:text-slate-900 underline">
+          ☐ Deseleccionar
+        </button>
+      </div>
+      <button onclick="descargarZip()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-2 rounded-lg text-xs transition-all">
+        📦 Descargar todo en ZIP
+      </button>
+    </div>
+  </div>
+
+  <!-- BARRA DE SELECCIÓN (oculta hasta que haya selección) -->
+  <div id="barra-seleccion" class="barra-seleccion" style="display:none;">
+    <span id="texto-seleccion">0 seleccionados</span>
+    <div style="flex:1"></div>
+    <button onclick="moverSeleccionados()">📁 Mover</button>
+    <button onclick="descargarSeleccionados()">⬇️ Descargar</button>
+    <button onclick="borrarSeleccionados()" class="danger">🗑️ Borrar</button>
+    <button onclick="deseleccionarTodos()">✖</button>
   </div>
 
 </main>
 
 <script>
 // ============================================================
-// APP DE ARCHIVOS - Reutiliza Supabase de shared-core.js
+// APP DE ARCHIVOS CON CARPETAS, ZIP Y EDICIÓN
 // ============================================================
 const db = window.fredware.supabase;
 const BUCKET = 'archivos-usuario';   // ⚠️ crea este bucket en Supabase (público)
 
 let archivosGlobal = [];
+let carpetasGlobal = [];
 let filtroTipo = '';
+let carpetaActual = null;     // null = "todas"; 0 = "sin carpeta"; id = carpeta concreta
+let seleccionados = new Set();
 
-// Mapa de extensiones → categoría/icono/etiqueta
 const EXT_MAP = {
   pdf:  { cat: 'pdf',   icono: '📄', label: 'PDF' },
   doc:  { cat: 'word',  icono: '📝', label: 'DOC' },
@@ -236,26 +320,171 @@ function infoArchivo(nombre, tipoMime) {
 }
 function quitarExtension(n) { return n.replace(/\.[^.]+$/, ''); }
 
-// ---------- cargar ----------
+// ---------- CARGAR TODO ----------
+async function cargarTodo() {
+  await Promise.all([cargarCarpetas(), cargarArchivos()]);
+}
+
+// ---------- CARPETAS ----------
+async function cargarCarpetas() {
+  try {
+    const { data, error } = await db
+      .from('carpetas')
+      .select('*')
+      .order('nombre', { ascending: true });
+    if (error) throw error;
+    carpetasGlobal = data || [];
+    renderCarpetas();
+  } catch (e) {
+    console.error('Error carpetas:', e);
+    document.getElementById('lista-carpetas').innerHTML =
+      `<div class="text-red-500 text-xs">❌ ${esc(e.message)}</div>`;
+  }
+}
+
+function renderCarpetas() {
+  const cont = document.getElementById('lista-carpetas');
+  const sinCarpeta = archivosGlobal.filter(a => !a.carpeta_id).length;
+
+  let html = `
+    <button class="carpeta-chip ${carpetaActual === null ? 'active' : ''}" onclick="setCarpeta(null)">
+      📂 Todas <span class="contador">${archivosGlobal.length}</span>
+    </button>
+    <button class="carpeta-chip ${carpetaActual === 0 ? 'active' : ''}" onclick="setCarpeta(0)">
+      📄 Sin carpeta <span class="contador">${sinCarpeta}</span>
+    </button>
+  `;
+
+  carpetasGlobal.forEach(c => {
+    const count = archivosGlobal.filter(a => a.carpeta_id === c.id).length;
+    html += `
+      <button class="carpeta-chip ${carpetaActual === c.id ? 'active' : ''}" onclick="setCarpeta(${c.id})">
+        📁 ${esc(c.nombre)} <span class="contador">${count}</span>
+        <span class="btn-carpeta-edit" onclick="event.stopPropagation(); editarCarpeta(${c.id})" title="Editar">✏️</span>
+        <span class="btn-carpeta-edit" onclick="event.stopPropagation(); borrarCarpeta(${c.id})" title="Borrar">🗑️</span>
+      </button>
+    `;
+  });
+
+  cont.innerHTML = html;
+}
+
+function setCarpeta(id) {
+  carpetaActual = id;
+  renderCarpetas();
+  renderArchivos();
+  actualizarInfoDestino();
+}
+
+function actualizarInfoDestino() {
+  const info = document.getElementById('carpeta-destino-info');
+  if (carpetaActual === null) {
+    info.innerHTML = `📂 Los archivos que subas irán <strong>sin carpeta</strong>`;
+  } else if (carpetaActual === 0) {
+    info.innerHTML = `📄 Los archivos que subas irán <strong>sin carpeta</strong>`;
+  } else {
+    const c = carpetasGlobal.find(x => x.id === carpetaActual);
+    info.innerHTML = `📁 Los archivos que subas irán a <strong>${esc(c?.nombre || '?')}</strong>`;
+  }
+}
+
+async function crearCarpeta() {
+  const { value: nombre } = await Swal.fire({
+    title: '📁 Nueva carpeta',
+    input: 'text',
+    inputPlaceholder: 'Ej: Facturas 2025',
+    showCancelButton: true,
+    confirmButtonText: 'Crear',
+    cancelButtonText: 'Cancelar',
+    confirmButtonColor: '#1e293b',
+    inputValidator: v => !v || !v.trim() ? 'Pon un nombre' : null
+  });
+  if (!nombre) return;
+  try {
+    const { error } = await db.from('carpetas').insert([{ nombre: nombre.trim() }]);
+    if (error) throw error;
+    toast('📁 Carpeta creada');
+    await cargarCarpetas();
+  } catch (e) { toast('❌ ' + e.message, 'error'); }
+}
+
+async function editarCarpeta(id) {
+  const c = carpetasGlobal.find(x => x.id === id);
+  if (!c) return;
+  const { value: nombre } = await Swal.fire({
+    title: '✏️ Editar carpeta',
+    input: 'text',
+    inputValue: c.nombre,
+    showCancelButton: true,
+    confirmButtonText: 'Guardar',
+    cancelButtonText: 'Cancelar',
+    confirmButtonColor: '#1e293b',
+    inputValidator: v => !v || !v.trim() ? 'Pon un nombre' : null
+  });
+  if (!nombre || nombre.trim() === c.nombre) return;
+  try {
+    const { error } = await db.from('carpetas').update({ nombre: nombre.trim() }).eq('id', id);
+    if (error) throw error;
+    toast('✅ Carpeta renombrada');
+    await cargarCarpetas();
+  } catch (e) { toast('❌ ' + e.message, 'error'); }
+}
+
+async function borrarCarpeta(id) {
+  const c = carpetasGlobal.find(x => x.id === id);
+  if (!c) return;
+  const count = archivosGlobal.filter(a => a.carpeta_id === id).length;
+  const ok = await Swal.fire({
+    title: `¿Borrar "${c.nombre}"?`,
+    html: count > 0
+      ? `Los <strong>${count} archivos</strong> que contiene NO se borrarán, solo quedarán "sin carpeta".`
+      : 'La carpeta está vacía.',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#dc2626',
+    confirmButtonText: 'Sí, borrar',
+    cancelButtonText: 'Cancelar'
+  });
+  if (!ok.isConfirmed) return;
+  try {
+    const { error } = await db.from('carpetas').delete().eq('id', id);
+    if (error) throw error;
+    if (carpetaActual === id) carpetaActual = null;
+    toast('🗑️ Carpeta borrada', 'info');
+    await cargarTodo();
+  } catch (e) { toast('❌ ' + e.message, 'error'); }
+}
+
+// ---------- ARCHIVOS ----------
 async function cargarArchivos() {
-  const cont = document.getElementById('lista-archivos');
   try {
     const { data, error } = await db
       .from('archivos_usuario')
       .select('*')
       .order('created_at', { ascending: false })
-      .limit(200);
+      .limit(500);
     if (error) throw error;
     archivosGlobal = data || [];
     document.getElementById('contador-archivos').textContent = archivosGlobal.length;
+    renderCarpetas();  // refrescar contadores
     renderArchivos();
   } catch (e) {
     console.error(e);
-    cont.innerHTML = `<div class="text-center text-red-500 text-xs py-3">❌ ${esc(e.message)}</div>`;
+    document.getElementById('lista-archivos').innerHTML =
+      `<div class="text-center text-red-500 text-xs py-3">❌ ${esc(e.message)}</div>`;
   }
 }
 
-// ---------- render ----------
+function archivosFiltrados() {
+  let f = [...archivosGlobal];
+  if (carpetaActual === 0)      f = f.filter(a => !a.carpeta_id);
+  else if (carpetaActual !== null) f = f.filter(a => a.carpeta_id === carpetaActual);
+  if (filtroTipo) f = f.filter(a => infoArchivo(a.nombre, a.mime_type).cat === filtroTipo);
+  const busq = (document.getElementById('buscador').value || '').toLowerCase().trim();
+  if (busq) f = f.filter(a => a.nombre.toLowerCase().includes(busq));
+  return f;
+}
+
 function setFiltroTipo(t) {
   filtroTipo = t;
   document.querySelectorAll('[data-tipo]').forEach(b =>
@@ -265,33 +494,34 @@ function setFiltroTipo(t) {
 
 function renderArchivos() {
   const cont = document.getElementById('lista-archivos');
-  const busq = (document.getElementById('buscador').value || '').toLowerCase().trim();
-
-  let filtrados = [...archivosGlobal];
-  if (filtroTipo) {
-    filtrados = filtrados.filter(a => infoArchivo(a.nombre, a.mime_type).cat === filtroTipo);
-  }
-  if (busq) filtrados = filtrados.filter(a => a.nombre.toLowerCase().includes(busq));
+  const filtrados = archivosFiltrados();
 
   if (filtrados.length === 0) {
     cont.innerHTML = `
       <div class="text-center text-slate-400 text-xs py-4">
-        📭 Sin archivos${busq ? ' con esa búsqueda' : ''}
+        📭 Sin archivos aquí
       </div>`;
+    actualizarBarraSeleccion();
     return;
   }
 
   cont.innerHTML = filtrados.map(a => {
     const info = infoArchivo(a.nombre, a.mime_type);
     const puedeVer = ['pdf','img','txt'].includes(info.cat) || CATS_OFFICE.includes(info.cat);
+    const sel = seleccionados.has(a.id);
+    const carpeta = carpetasGlobal.find(c => c.id === a.carpeta_id);
+
     return `
-      <div class="archivo-card">
+      <div class="archivo-card ${sel ? 'seleccionado' : ''}">
+        <input type="checkbox" class="archivo-check" ${sel ? 'checked' : ''}
+               onchange="toggleSeleccion(${a.id})">
         <div class="archivo-icono ${info.cat}">${info.icono}</div>
         <div class="archivo-info">
           <div class="archivo-nombre" title="${esc(a.nombre)}">${esc(a.nombre)}</div>
           <div class="archivo-meta">
             <span class="badge-tipo ${info.cat}">${info.label}</span>
             ${a.tamaño_kb ? `<span>💾 ${formatearBytes(a.tamaño_kb*1024)}</span>` : ''}
+            ${carpeta ? `<span>📁 ${esc(carpeta.nombre)}</span>` : ''}
             ${a.autor ? `<span>👤 ${esc(a.autor)}</span>` : ''}
             <span>🕐 ${tiempoRelativo(a.created_at)}</span>
           </div>
@@ -299,20 +529,47 @@ function renderArchivos() {
         <div class="archivo-acciones">
           ${puedeVer ? `<button class="btn-icon info" onclick="verArchivo('${esc(a.url)}','${info.cat}','${esc(a.nombre)}')" title="Ver">👁️</button>` : ''}
           <button class="btn-icon success" onclick="descargarArchivo('${esc(a.url)}','${esc(a.nombre)}')" title="Descargar">⬇️</button>
+          <button class="btn-icon" onclick="editarArchivo(${a.id})" title="Editar">✏️</button>
           <button class="btn-icon danger" onclick="borrarArchivo(${a.id},'${esc(a.storage_path)}')" title="Borrar">🗑️</button>
         </div>
       </div>`;
   }).join('');
+
+  actualizarBarraSeleccion();
 }
 
-// ---------- ver archivo ----------
+// ---------- SELECCIÓN ----------
+function toggleSeleccion(id) {
+  if (seleccionados.has(id)) seleccionados.delete(id);
+  else seleccionados.add(id);
+  renderArchivos();
+}
+function seleccionarTodos() {
+  archivosFiltrados().forEach(a => seleccionados.add(a.id));
+  renderArchivos();
+}
+function deseleccionarTodos() {
+  seleccionados.clear();
+  renderArchivos();
+}
+function actualizarBarraSeleccion() {
+  const barra = document.getElementById('barra-seleccion');
+  const txt = document.getElementById('texto-seleccion');
+  if (seleccionados.size === 0) {
+    barra.style.display = 'none';
+  } else {
+    barra.style.display = 'flex';
+    txt.textContent = `${seleccionados.size} seleccionado${seleccionados.size>1?'s':''}`;
+  }
+}
+
+// ---------- VER ----------
 function verArchivo(url, cat, nombre) {
   if (cat === 'pdf' || cat === 'img' || cat === 'txt') {
     window.open(url, '_blank');
     return;
   }
   if (CATS_OFFICE.includes(cat)) {
-    // Visor de Microsoft Office Online (funciona con URL pública)
     const visor = `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(url)}`;
     Swal.fire({
       title: esc(nombre),
@@ -336,7 +593,7 @@ function descargarArchivo(url, nombre) {
   document.body.removeChild(a);
 }
 
-// ---------- subir ----------
+// ---------- SUBIR ----------
 function abrirSelector() { document.getElementById('input-archivo').click(); }
 
 async function subirArchivos(files) {
@@ -346,6 +603,7 @@ async function subirArchivos(files) {
   const fill  = document.getElementById('barra-progreso-fill');
   barra.classList.add('visible');
 
+  const carpetaId = (carpetaActual && carpetaActual !== 0) ? carpetaActual : null;
   let ok = 0, err = 0;
 
   for (let i = 0; i < files.length; i++) {
@@ -381,7 +639,8 @@ async function subirArchivos(files) {
         url: urlData.publicUrl,
         mime_type: file.type || null,
         tamaño_kb: Math.round(file.size / 1024),
-        autor
+        autor,
+        carpeta_id: carpetaId
       }]);
       if (dbErr) throw dbErr;
       ok++;
@@ -399,7 +658,88 @@ async function subirArchivos(files) {
   await cargarArchivos();
 }
 
-// ---------- borrar ----------
+// ---------- EDITAR ARCHIVO ----------
+async function editarArchivo(id) {
+  const a = archivosGlobal.find(x => x.id === id);
+  if (!a) return;
+
+  const opcionesCarpetas = `
+    <option value="">— Sin carpeta —</option>
+    ${carpetasGlobal.map(c =>
+      `<option value="${c.id}" ${a.carpeta_id === c.id ? 'selected' : ''}>📁 ${esc(c.nombre)}</option>`
+    ).join('')}
+  `;
+
+  const { value: formData } = await Swal.fire({
+    title: '✏️ Editar archivo',
+    html: `
+      <div style="text-align:left; font-size:14px;">
+        <label style="display:block; font-size:12px; font-weight:700; color:#475569; margin-bottom:4px;">Nombre</label>
+        <input id="edit-nombre" type="text" value="${esc(a.nombre)}"
+          style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px; margin-bottom:12px;">
+        <label style="display:block; font-size:12px; font-weight:700; color:#475569; margin-bottom:4px;">Carpeta</label>
+        <select id="edit-carpeta" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px;">
+          ${opcionesCarpetas}
+        </select>
+      </div>
+    `,
+    showCancelButton: true,
+    confirmButtonText: '💾 Guardar',
+    cancelButtonText: 'Cancelar',
+    confirmButtonColor: '#1e293b',
+    preConfirm: () => {
+      const nombre = document.getElementById('edit-nombre').value.trim();
+      const carpeta = document.getElementById('edit-carpeta').value;
+      if (!nombre) { Swal.showValidationMessage('El nombre no puede estar vacío'); return false; }
+      return { nombre, carpeta_id: carpeta ? Number(carpeta) : null };
+    }
+  });
+  if (!formData) return;
+
+  try {
+    const { error } = await db.from('archivos_usuario')
+      .update({ nombre: formData.nombre, carpeta_id: formData.carpeta_id })
+      .eq('id', id);
+    if (error) throw error;
+    toast('✅ Archivo actualizado');
+    await cargarArchivos();
+  } catch (e) { toast('❌ ' + e.message, 'error'); }
+}
+
+// ---------- MOVER SELECCIONADOS ----------
+async function moverSeleccionados() {
+  if (seleccionados.size === 0) return;
+
+  const opciones = `
+    <option value="">— Sin carpeta —</option>
+    ${carpetasGlobal.map(c => `<option value="${c.id}">📁 ${esc(c.nombre)}</option>`).join('')}
+  `;
+  const { value: carpetaId } = await Swal.fire({
+    title: `📁 Mover ${seleccionados.size} archivo${seleccionados.size>1?'s':''}`,
+    html: `<select id="mover-carpeta" style="width:100%; padding:10px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px;">
+      ${opciones}
+    </select>`,
+    showCancelButton: true,
+    confirmButtonText: 'Mover',
+    cancelButtonText: 'Cancelar',
+    confirmButtonColor: '#1e293b',
+    preConfirm: () => document.getElementById('mover-carpeta').value
+  });
+  if (carpetaId === undefined) return;
+
+  try {
+    const ids = Array.from(seleccionados);
+    const nuevoId = carpetaId ? Number(carpetaId) : null;
+    const { error } = await db.from('archivos_usuario')
+      .update({ carpeta_id: nuevoId }).in('id', ids);
+    if (error) throw error;
+    toast(`✅ ${ids.length} movido${ids.length>1?'s':''}`);
+    seleccionados.clear();
+    await cargarArchivos();
+  } catch (e) { toast('❌ ' + e.message, 'error'); }
+}
+
+// ---------- BORRAR ----------
 async function borrarArchivo(id, path) {
   const ok = await Swal.fire({
     title: '¿Borrar archivo?',
@@ -415,12 +755,118 @@ async function borrarArchivo(id, path) {
     try { await db.storage.from(BUCKET).remove([path]); } catch(e) { console.warn(e); }
     const { error } = await db.from('archivos_usuario').delete().eq('id', id);
     if (error) throw error;
+    seleccionados.delete(id);
     toast('🗑️ Borrado', 'info');
     await cargarArchivos();
   } catch (e) { toast('❌ ' + e.message, 'error'); }
 }
 
-// ---------- drag & drop ----------
+async function borrarSeleccionados() {
+  if (seleccionados.size === 0) return;
+  const ok = await Swal.fire({
+    title: `¿Borrar ${seleccionados.size} archivo${seleccionados.size>1?'s':''}?`,
+    text: 'Se eliminan definitivamente',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#dc2626',
+    confirmButtonText: 'Sí, borrar todos',
+    cancelButtonText: 'Cancelar'
+  });
+  if (!ok.isConfirmed) return;
+
+  const ids = Array.from(seleccionados);
+  const aBorrar = archivosGlobal.filter(a => ids.includes(a.id));
+  let okCount = 0, errCount = 0;
+
+  Swal.fire({ title: 'Borrando...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+  for (const a of aBorrar) {
+    try {
+      try { await db.storage.from(BUCKET).remove([a.storage_path]); } catch(e) {}
+      const { error } = await db.from('archivos_usuario').delete().eq('id', a.id);
+      if (error) throw error;
+      okCount++;
+    } catch (e) { errCount++; }
+  }
+  seleccionados.clear();
+  Swal.close();
+  toast(`🗑️ ${okCount} borrado${okCount!==1?'s':''}${errCount?` · ${errCount} fallo`:''}`, errCount?'warning':'info');
+  await cargarArchivos();
+}
+
+// ---------- ZIP ----------
+async function descargarZip() {
+  const archivos = archivosFiltrados();
+  if (archivos.length === 0) { toast('No hay archivos', 'warning'); return; }
+  await generarZip(archivos);
+}
+
+async function descargarSeleccionados() {
+  if (seleccionados.size === 0) return;
+  const archivos = archivosGlobal.filter(a => seleccionados.has(a.id));
+  await generarZip(archivos);
+}
+
+async function generarZip(archivos) {
+  Swal.fire({
+    title: `📦 Preparando ZIP...`,
+    html: `<div id="zip-progreso" style="font-size:13px; color:#64748b;">0 / ${archivos.length}</div>`,
+    allowOutsideClick: false,
+    didOpen: () => Swal.showLoading()
+  });
+
+  try {
+    const zip = new JSZip();
+    let ok = 0, err = 0;
+
+    for (let i = 0; i < archivos.length; i++) {
+      const a = archivos[i];
+      try {
+        const resp = await fetch(a.url);
+        if (!resp.ok) throw new Error('fetch ' + resp.status);
+        const blob = await resp.blob();
+        // Evitar nombres duplicados en el zip
+        let nombreZip = a.nombre;
+        let n = 1;
+        while (zip.file(nombreZip)) {
+          const ext = a.nombre.includes('.') ? '.' + a.nombre.split('.').pop() : '';
+          const base = a.nombre.replace(/\.[^.]+$/, '');
+          nombreZip = `${base}_${n}${ext}`;
+          n++;
+        }
+        zip.file(nombreZip, blob);
+        ok++;
+      } catch (e) {
+        console.error('Fallo añadiendo', a.nombre, e);
+        err++;
+      }
+      const prog = document.getElementById('zip-progreso');
+      if (prog) prog.textContent = `${i+1} / ${archivos.length}`;
+    }
+
+    const blobZip = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+    Swal.close();
+
+    const url = URL.createObjectURL(blobZip);
+    const link = document.createElement('a');
+    const fecha = new Date().toISOString().split('T')[0];
+    const nombreZip = `archivos_${fecha}.zip`;
+    link.href = url;
+    link.download = nombreZip;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+    if (err) toast(`📦 ZIP listo · ${ok} añadidos, ${err} fallos`, 'warning');
+    else toast(`📦 ZIP listo · ${ok} archivos`);
+  } catch (e) {
+    Swal.close();
+    console.error(e);
+    toast('❌ Error generando ZIP: ' + e.message, 'error');
+  }
+}
+
+// ---------- DRAG & DROP ----------
 function setupDragDrop() {
   const zona = document.getElementById('zona-upload');
   const input = document.getElementById('input-archivo');
@@ -434,7 +880,7 @@ function setupDragDrop() {
   input.addEventListener('change', e => { subirArchivos(e.target.files); input.value = ''; });
 }
 
-// ---------- nombre de usuario ----------
+// ---------- NOMBRE USUARIO ----------
 function editarCocinero() {
   const actual = localStorage.getItem('fredware_jefe_nombre') || '';
   const nuevo = prompt('👤 ¿Quién eres?', actual);
@@ -456,12 +902,12 @@ function actualizarBotonCocinero() {
   }
 }
 
-// ---------- init ----------
+// ---------- INIT ----------
 document.getElementById('btn-cocinero').addEventListener('click', editarCocinero);
 document.addEventListener('DOMContentLoaded', () => {
   actualizarBotonCocinero();
   setupDragDrop();
-  cargarArchivos();
+  cargarTodo();
 });
 </script>
 </body>
