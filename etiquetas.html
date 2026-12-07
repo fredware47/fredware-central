@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Fredware - Etiquetas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { background: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 16px; }
+        .container { max-width: 600px; margin: 0 auto; }
+        .card { background: white; border-radius: 16px; padding: 20px; margin-bottom: 16px; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .header { background: #1e293b; color: white; padding: 16px 20px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+        .header h1 { font-size: 20px; font-weight: 900; }
+        .header .sub { font-size: 11px; color: #94a3b8; }
+        .btn { padding: 12px 20px; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; transition: all 0.2s; font-size: 14px; }
+        .btn:active { transform: scale(0.97); }
+        .btn-primary { background: #2563eb; color: white; }
+        .btn-primary:hover { background: #1d4ed8; }
+        .btn-success { background: #10b981; color: white; }
+        .btn-success:hover { background: #059669; }
+        .btn-outline { background: transparent; color: #475569; border: 2px solid #cbd5e1; }
+        .btn-outline:hover { background: #f1f5f9; }
+        .btn-sm { padding: 6px 12px; font-size: 12px; width: auto; }
+        input, select { width: 100%; padding: 14px; border: 2px solid #cbd5e1; border-radius: 12px; font-size: 18px; background: #f8fafc; text-align: center; font-weight: bold; }
+        input:focus, select:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.15); }
+        input[type="number"] { -moz-appearance: textfield; }
+        input[type="number"]::-webkit-outer-spin-button,
+        input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        .badge-online { background: #d1fae5; color: #065f46; padding: 4px 14px; border-radius: 20px; font-size: 12px; font-weight: bold; }
+        .badge-offline { background: #fee2e2; color: #991b1b; padding: 4px 14px; border-radius: 20px; font-size: 12px; font-weight: bold; }
+        .autocomplete-container { position: relative; }
+        .autocomplete-suggestions { position: absolute; top: 100%; left: 0; right: 0; background: white; border: 2px solid #2563eb; border-radius: 0 0 12px 12px; max-height: 200px; overflow-y: auto; z-index: 50; box-shadow: 0 4px 12px rgba(0,0,0,0.15); display: none; }
+        .suggestion-item { padding: 12px 16px; cursor: pointer; transition: background 0.2s; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; }
+        .suggestion-item:hover { background: #eff6ff; }
+        .suggestion-item .nombre { font-weight: bold; color: #1e293b; }
+        .suggestion-item .info { font-size: 12px; color: #94a3b8; }
+        .suggestion-item .badge-ultima { background: #dbeafe; color: #1d4ed8; padding: 2px 10px; border-radius: 12px; font-size: 10px; font-weight: bold; }
+        .marquesina { background: #f0fdf4; border: 2px solid #bbf7d0; border-radius: 12px; padding: 12px 16px; margin-bottom: 12px; display: none; }
+        .marquesina .ultimo { font-size: 14px; color: #166534; }
+        .marquesina .ultimo strong { font-size: 16px; }
+        .marquesina .cad { font-size: 13px; color: #dc2626; font-weight: bold; }
+        .marquesina .fecha-elab { font-size: 12px; color: #64748b; }
+        .historial-item { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 16px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+        .historial-item .nombre { font-weight: bold; color: #1e293b; font-size: 15px; }
+        .historial-item .info { font-size: 13px; color: #64748b; }
+        .historial-item .fecha-cad { color: #dc2626; font-weight: bold; }
+        .tab-btn { padding: 10px 16px; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; transition: all 0.2s; font-size: 13px; flex: 1; background: #e2e8f0; color: #475569; }
+        .tab-btn.active { background: #2563eb; color: white; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .resultado-busqueda { background: #f8fafc; border-radius: 10px; padding: 12px; margin-top: 8px; display: none; }
+        .resultado-busqueda .encontrado { font-weight: bold; font-size: 18px; color: #1e293b; }
+        .resultado-busqueda .detalle { font-size: 14px; color: #64748b; }
+        #preview { background: white; border: 2px solid #e2e8f0; border-radius: 16px; padding: 16px; text-align: center; display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.05); max-width: 400px; margin: 0 auto; }
+        #preview .tipo-etiqueta { display: inline-block; background: #dbeafe; color: #1d4ed8; padding: 2px 14px; border-radius: 20px; font-size: 11px; font-weight: bold; margin-bottom: 4px; }
+        #preview .producto { font-size: 24px; font-weight: 900; color: #1e293b; letter-spacing: 1px; line-height: 1.1; }
+        #preview .linea-info { font-size: 14px; color: #475569; line-height: 1.1; }
+        #preview .linea-info .etiqueta { font-weight: 400; color: #94a3b8; }
+        #preview .caducidad { font-size: 18px; color: #dc2626; font-weight: bold; line-height: 1.1; }
+        #preview .separador { border-top: 1px dashed #e2e8f0; margin: 6px 0; }
+        #preview .qr-container { display: flex; justify-content: center; margin: 2px 0; }
+        .selector-tipo { display: flex; gap: 6px; margin-bottom: 12px; }
+        .selector-tipo .tipo-btn { flex: 1; padding: 10px 6px; border: 2px solid #e2e8f0; border-radius: 10px; text-align: center; cursor: pointer; transition: all 0.2s; background: white; font-weight: bold; }
+        .selector-tipo .tipo-btn:hover { border-color: #2563eb; }
+        .selector-tipo .tipo-btn.active { border-color: #2563eb; background: #eff6ff; }
+        .selector-tipo .tipo-btn[data-tipo="congelacion"].active { border-color: #0891b2; background: #ecfeff; }
+        .selector-tipo .tipo-btn .icono { font-size: 18px; display: block; line-height: 1; }
+        .selector-tipo .tipo-btn .label { font-size: 11px; line-height: 1.2; display: block; margin-top: 2px; }
+        .cantidad-selector { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 8px 0; }
+        .cantidad-selector button { width: 40px; height: 40px; font-size: 20px; border-radius: 10px; border: 2px solid #cbd5e1; background: white; cursor: pointer; font-weight: bold; transition: all 0.2s; }
+        .cantidad-selector button:hover { background: #f1f5f9; border-color: #2563eb; }
+        .cantidad-selector button:active { transform: scale(0.95); }
+        .cantidad-selector input { width: 70px; text-align: center; font-size: 20px; padding: 8px; }
+        .cantidad-label { font-size: 14px; color: #64748b; font-weight: bold; }
+        @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } }
+        .lote-wrapper { display: flex; gap: 8px; align-items: stretch; }
+        .lote-wrapper input { flex: 1; }
+        .lote-wrapper .btn-auto { padding: 14px 18px; font-size: 14px; white-space: nowrap; }
+
+        /* 🆕 Estilos manipulación */
+        .manip-radio-group { display: flex; gap: 8px; margin: 8px 0; }
+        .manip-radio { flex: 1; padding: 10px; border: 2px solid #e2e8f0; border-radius: 10px; text-align: center; cursor: pointer; transition: all 0.2s; background: white; }
+        .manip-radio:hover { border-color: #2563eb; }
+        .manip-radio.active { border-color: #8b5cf6; background: #f5f3ff; }
+        .manip-radio .icono { font-size: 18px; display: block; }
+        .manip-radio .label { font-size: 12px; font-weight: bold; color: #475569; margin-top: 2px; display: block; }
+        .manip-padre-panel { background: #f5f3ff; border: 2px solid #c4b5fd; border-radius: 12px; padding: 12px; margin-top: 8px; display: none; }
+        .manip-padre-panel.visible { display: block; }
+        .padre-card { background: white; border: 1px solid #ddd6fe; border-radius: 10px; padding: 10px 14px; margin-bottom: 6px; cursor: pointer; transition: all 0.15s; }
+        .padre-card:hover { border-color: #8b5cf6; background: #faf5ff; }
+        .padre-card.seleccionado { border-color: #8b5cf6; background: #ede9fe; box-shadow: 0 0 0 2px rgba(139,92,246,0.2); }
+        .padre-card .nombre { font-weight: bold; color: #1e293b; font-size: 14px; }
+        .padre-card .meta { font-size: 11px; color: #64748b; }
+        .padre-card .restante { font-weight: bold; color: #8b5cf6; }
+        .empty-padres { text-align: center; padding: 16px; color: #94a3b8; font-size: 13px; background: white; border-radius: 10px; }
+        .calc-box { background: #eff6ff; border-left: 4px solid #2563eb; border-radius: 8px; padding: 10px 14px; margin-top: 8px; font-size: 14px; }
+        .calc-box .fila { display: flex; justify-content: space-between; padding: 2px 0; }
+        .calc-box .fila .label { color: #64748b; }
+        .calc-box .fila .valor { font-weight: bold; color: #1e293b; }
+        .calc-box .fila.resultado { border-top: 1px dashed #93c5fd; margin-top: 4px; padding-top: 6px; }
+        .calc-box .fila.resultado .valor { color: #8b5cf6; font-size: 16px; }
+        .aviso-cad { background: #fef3c7; border-left: 3px solid #f59e0b; padding: 8px 12px; border-radius: 6px; font-size: 12px; color: #92400e; margin-top: 6px; }
+        .arbol-item { padding: 8px 12px; margin: 4px 0; background: #f8fafc; border-radius: 8px; border-left: 3px solid #8b5cf6; font-size: 13px; position: relative; }
+        .arbol-item .nivel-badge { display: inline-block; background: #8b5cf6; color: white; border-radius: 50%; width: 22px; height: 22px; line-height: 22px; text-align: center; font-size: 10px; font-weight: bold; margin-right: 6px; }
+        .arbol-item .flecha { color: #94a3b8; font-size: 14px; margin-right: 4px; }
+        .arbol-item .fecha { font-size: 11px; color: #64748b; }
+        .arbol-item .restante-info { font-weight: bold; color: #8b5cf6; }
+        .arbol-item .consumido-info { color: #dc2626; }
+        .arbol-item.raiz { border-left-color: #10b981; }
+        .arbol-item.raiz .nivel-badge { background: #10b981; }
+
+        /* 🆕 Selector de tamaño de etiqueta */
+        .tamano-group { display: flex; gap: 8px; margin: 8px 0; }
+        .tamano-btn { flex: 1; padding: 10px; border: 2px solid #e2e8f0; border-radius: 10px; text-align: center; cursor: pointer; transition: all 0.2s; background: white; }
+        .tamano-btn:hover { border-color: #2563eb; }
+        .tamano-btn.active { border-color: #059669; background: #ecfdf5; }
+        .tamano-btn .icono { font-size: 18px; display: block; }
+        .tamano-btn .label { font-size: 12px; font-weight: bold; color: #475569; margin-top: 2px; display: block; }
+        .tamano-btn .dim { font-size: 10px; color: #94a3b8; font-weight: 400; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="card" style="padding:0; border:none; background:transparent;">
+        <div class="header">
+            <div>
+                <h1>🏷️ Etiquetas</h1>
+                <span class="sub">Elaboración · Congelación · Descongelación · Manipulación</span>
+            </div>
+            <span id="statusBadge" class="badge-offline" style="font-size:10px;">🔴 Offline</span>
+        </div>
+    </div>
+
+    <div class="flex gap-2 bg-slate-100 p-2 rounded-xl mb-4">
+        <button class="tab-btn active" data-tab="tab-nueva" onclick="cambiarTab('tab-nueva')">📝 Nueva</button>
+        <button class="tab-btn" data-tab="tab-consultar" onclick="cambiarTab('tab-consultar')">🔍 Consultar</button>
+        <button class="tab-btn" data-tab="tab-historial" onclick="cambiarTab('tab-historial')">📋 Historial</button>
+    </div>
+
+    <div id="tab-nueva" class="tab-content active">
+        <div class="card">
+            <div id="marquesina" class="marquesina">
+                <div class="ultimo">📌 Ultima: <strong id="marq-producto">-</strong></div>
+                <div class="fecha-elab" id="marq-fecha-label">📅 Fecha: <span id="marq-elab">-</span></div>
+                <div class="cad">⚠️ Caducidad: <span id="marq-cad">-</span></div>
+                <button onclick="reimprimirUltimo()" class="btn btn-primary btn-sm mt-2">🔄 Reimprimir</button>
+            </div>
+
+            <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Tipo de etiqueta</label>
+            <div class="selector-tipo">
+                <div class="tipo-btn active" data-tipo="elaboracion" onclick="seleccionarTipo('elaboracion')">
+                    <span class="icono">🍳</span>
+                    <span class="label">Elaboración</span>
+                </div>
+                <div class="tipo-btn" data-tipo="congelacion" onclick="seleccionarTipo('congelacion')">
+                    <span class="icono">❄️</span>
+                    <span class="label">Congelación</span>
+                </div>
+                <div class="tipo-btn" data-tipo="descongelacion" onclick="seleccionarTipo('descongelacion')">
+                    <span class="icono">🧊</span>
+                    <span class="label">Descongelación</span>
+                </div>
+            </div>
+
+            <!-- 🆕 SELECTOR DE TAMAÑO -->
+            <div class="mt-3">
+                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">📏 Tamaño de etiqueta</label>
+                <div class="tamano-group">
+                    <div class="tamano-btn active" id="tam-normal" onclick="seleccionarTamano('normal')">
+                        <span class="icono">🏷️</span>
+                        <span class="label">Normal</span>
+                        <span class="dim">62×60 mm</span>
+                    </div>
+                    <div class="tamano-btn" id="tam-grande" onclick="seleccionarTamano('grande')">
+                        <span class="icono">📜</span>
+                        <span class="label">Grande</span>
+                        <span class="dim">62×100 mm</span>
+                    </div>
+                </div>
+                <div id="aviso-tamano" class="text-xs text-slate-400 mt-1" style="display:none;">
+                    💡 Usa <strong>Grande</strong> cuando el nombre del producto sea muy largo o quieras incluir más info.
+                </div>
+            </div>
+
+            <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1 mt-3">Producto</label>
+            <div class="autocomplete-container">
+                <input type="text" id="producto-input" placeholder="Escribe el producto..." class="uppercase" autofocus>
+                <div id="autocomplete-suggestions" class="autocomplete-suggestions"></div>
+            </div>
+
+            <!-- 🆕 BLOQUE MANIPULACIÓN -->
+            <div class="mt-3">
+                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">🔗 ¿De dónde viene?</label>
+                <div class="manip-radio-group">
+                    <div class="manip-radio active" id="modo-nuevo" onclick="seleccionarModo('nuevo')">
+                        <span class="icono">🆕</span>
+                        <span class="label">Envase nuevo</span>
+                    </div>
+                    <div class="manip-radio" id="modo-manip" onclick="seleccionarModo('manipulacion')">
+                        <span class="icono">🔗</span>
+                        <span class="label">Viene de otro</span>
+                    </div>
+                </div>
+
+                <!-- Panel padre (solo visible si modo = manipulación) -->
+                <div id="manip-padre-panel" class="manip-padre-panel">
+                    <div class="text-xs font-bold text-purple-700 mb-2">📦 Envases disponibles de este producto:</div>
+                    <div id="lista-padres">
+                        <div class="empty-padres">Selecciona primero un producto arriba</div>
+                    </div>
+
+                    <!-- Zona de cantidades -->
+                    <div id="zona-cantidades" style="display:none; margin-top:12px;">
+                        <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">⚖️ Cantidad consumida</label>
+                        <div style="display:flex; gap:8px; align-items:center;">
+                            <input type="number" id="cantidad-consumida" step="0.01" min="0" placeholder="0.0" style="flex:1; font-size:20px; text-align:center;" oninput="recalcularCantidades()">
+                            <select id="unidad-consumida" style="width:80px; padding:12px; font-size:14px; text-align:center;" onchange="recalcularCantidades()">
+                                <option value="kg">kg</option>
+                                <option value="g">g</option>
+                                <option value="L">L</option>
+                                <option value="ml">ml</option>
+                                <option value="ud">ud</option>
+                            </select>
+                        </div>
+
+                        <div id="calc-box" class="calc-box" style="display:none;">
+                            <div class="fila">
+                                <span class="label">Cantidad original:</span>
+                                <span class="valor" id="calc-original">-</span>
+                            </div>
+                            <div class="fila">
+                                <span class="label">Consumido:</span>
+                                <span class="valor" id="calc-consumido">-</span>
+                            </div>
+                            <div class="fila resultado">
+                                <span class="label">➜ Queda en el nuevo envase:</span>
+                                <span class="valor" id="calc-restante">-</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-3">
+                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Lote</label>
+                <div class="lote-wrapper">
+                    <input type="text" id="lote-input" placeholder="Ej: 161026" class="uppercase">
+                    <button type="button" onclick="generarLoteAuto()" class="btn btn-primary btn-auto">
+                        🔢 Auto
+                    </button>
+                </div>
+            </div>
+
+            <div class="mt-2">
+                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1" id="fecha-origen-label">Fecha de Elaboración</label>
+                <input type="date" id="fecha-origen-input" value="">
+            </div>
+
+            <div class="mt-2">
+                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Dias de caducidad</label>
+                <div style="display:flex; gap:8px; align-items:center; justify-content:center;">
+                    <button onclick="cambiarDias(-1)" class="btn btn-outline" style="width:50px; padding:10px; font-size:20px;">−</button>
+                    <input type="number" id="dias-input" value="5" min="1" max="365" style="text-align:center; font-size:24px; width:80px; padding:10px;">
+                    <button onclick="cambiarDias(1)" class="btn btn-outline" style="width:50px; padding:10px; font-size:20px;">+</button>
+                    <span class="text-sm text-slate-400 ml-1" id="dias-label">dias</span>
+                </div>
+                <div class="text-xs text-slate-400 text-center mt-1" id="cad-info">La caducidad se calcula desde la fecha de elaboración</div>
+                <div id="aviso-cad-padre" class="aviso-cad" style="display:none;">
+                    💡 <span id="aviso-cad-texto"></span>
+                </div>
+            </div>
+
+            <div class="mt-3">
+                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Cantidad de etiquetas</label>
+                <div class="cantidad-selector">
+                    <button onclick="cambiarCantidad(-1)">−</button>
+                    <input type="number" id="cantidad-input" value="1" min="1" max="50">
+                    <button onclick="cambiarCantidad(1)">+</button>
+                    <span class="cantidad-label">unidades</span>
+                </div>
+            </div>
+
+            <div id="preview" class="mt-3">
+                <div id="preview-tipo" class="tipo-etiqueta">🍳 ELABORACIÓN</div>
+                <div class="producto" id="preview-producto">PRODUCTO</div>
+                <div class="linea-info" id="preview-lote"><span class="etiqueta">Lote:</span> ---</div>
+                <div class="linea-info" id="preview-fecha-origen"><span class="etiqueta">Elaborado:</span> DD/MM/YYYY</div>
+                <div class="caducidad" id="preview-caducidad">⚠️ CAD: DD/MM/YYYY</div>
+                <div class="separador"></div>
+                <div id="preview-qr" class="qr-container"></div>
+                <div class="text-xs text-slate-400">Escanea el QR</div>
+                <div class="text-xs text-slate-400 mt-1" id="preview-cantidad">📄 1 etiqueta</div>
+            </div>
+
+            <button onclick="imprimirEtiqueta()" class="btn btn-success mt-4" style="padding:16px; font-size:18px; width:100%;">
+                🖨️ IMPRIMIR ETIQUETAS
+            </button>
+
+            <button onclick="limpiarTodo()" class="btn btn-outline mt-2" style="padding:10px; font-size:14px; width:100%;">
+                🗑️ Limpiar
+            </button>
+        </div>
+    </div>
+
+    <div id="tab-consultar" class="tab-content">
+        <div class="card">
+            <h3 class="font-bold text-slate-800 mb-4">🔍 Buscar producto</h3>
+            <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Producto</label>
+            <div class="autocomplete-container">
+                <input type="text" id="buscar-producto" placeholder="Escribe el producto..." class="uppercase">
+                <div id="autocomplete-buscar" class="autocomplete-suggestions"></div>
+            </div>
+            <button onclick="buscarUltimaElaboracion()" class="btn btn-primary mt-3" style="width:100%;">🔍 Buscar última</button>
+            <button onclick="verArbolProducto()" class="btn btn-outline mt-2" style="width:100%;">🌳 Ver árbol completo</button>
+            <div id="resultado-busqueda" class="resultado-busqueda">
+                <div class="encontrado" id="res-producto">-</div>
+                <div class="detalle" id="res-tipo"></div>
+                <div class="detalle" id="res-lote">📦 Lote: <span id="res-lote-text">-</span></div>
+                <div class="detalle" id="res-fecha-origen">📅 Fecha: <span id="res-elab">-</span></div>
+                <div class="detalle">⚠️ Caducidad: <span id="res-cad">-</span></div>
+                <div class="detalle">📦 Dias: <span id="res-dias">-</span></div>
+                <div id="res-cantidades" style="display:none; margin-top:8px; padding-top:8px; border-top:1px dashed #cbd5e1;">
+                    <div class="detalle">📊 Original: <span id="res-orig">-</span></div>
+                    <div class="detalle">🔥 Consumido: <span id="res-cons">-</span></div>
+                    <div class="detalle" style="color:#8b5cf6; font-weight:bold;">💎 Queda: <span id="res-rest">-</span></div>
+                </div>
+                <button onclick="reimprimirDesdeBusqueda()" class="btn btn-success btn-sm mt-2">🔄 Reimprimir</button>
+                <span id="res-id" style="display:none;"></span>
+            </div>
+            <div id="resultado-no-encontrado" class="text-center text-slate-400 py-4" style="display:none;">
+                📭 No se encontraron registros
+            </div>
+        </div>
+    </div>
+
+    <div id="tab-historial" class="tab-content">
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                <span class="font-bold text-slate-700">📋 Historial</span>
+                <button onclick="cargarHistorial()" class="btn btn-primary btn-sm">🔄 Recargar</button>
+            </div>
+            <input type="text" id="filtro-historial" placeholder="🔍 Filtrar por producto..." class="text-sm mb-3" oninput="filtrarHistorial()">
+            <div id="historial-lista">
+                <div class="text-center text-slate-400 text-sm py-4">Cargando...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="toast-container" style="position:fixed; bottom:20px; right:20px; z-index:10000; display:flex; flex-direction:column; gap:8px;"></div>
+
+<script>
+// ============================================================
+// CONFIGURACIÓN
+// ============================================================
+const API_URL = "https://untried-january-thinning.ngrok-free.dev";
+const SUPABASE_URL = "https://bhyprsjokwgazzzlfnbf.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJoeXByc2pva3dnYXp6emxmbmJmIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4MTM3MjUwOCwiZXhwIjoyMDk2OTQ4NTA4fQ.J-p03JwlrGvo_78OUW5r3LdWb4uLXtLle_yICAFBpW4";
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const DIAS_DEFECTO_CONGELACION = 90;
+const DIAS_DEFECTO_SECO_MANIP = 180; // 6 meses para secos reenvasados
+
+let historialGlobal = [];
+let ultimoRegistro = null;
+let ultimoBuscado = null;
+let tipoActual = 'elaboracion';
+let modoEntrada = 'nuevo';        // 'nuevo' | 'manipulacion'
+let padreSeleccionado = null;     // objeto etiqueta padre
+let etiquetasDisponibles = [];    // cache de padres disponibles
+let tamanoEtiqueta = 'normal';    // 🆕 'normal' | 'grande'
+
+// ============================================================
+// UTILIDADES
+// ============================================================
+function toast(mensaje, tipo = 'success') {
+    const container = document.getElementById('toast-container');
+    const t = document.createElement('div');
+    const colores = { success: 'bg-emerald-600', error: 'bg-red-600', warning: 'bg-amber-600', info: 'bg-blue-600' };
+    t.className = `${colores[tipo] || colores.success} text-white px-4 py-3 rounded-xl shadow-lg text-sm font-bold`;
+    t.style.transition = 'opacity 0.3s';
+    t.textContent = mensaje;
+    container.appendChild(t);
+    setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 300); }, 3500);
+}
+
+function pad(n) { return n.toString().padStart(2, '0'); }
+
+function formatearFecha(fecha) {
+    if (!fecha) return 'S/F';
+    const d = new Date(fecha);
+    if (isNaN(d)) return fecha;
+    return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()}`;
+}
+
+function formatearFechaInput(fecha) {
+    if (!fecha) return '';
+    const d = new Date(fecha);
+    if (isNaN(d)) return '';
+    return d.toISOString().split('T')[0];
+}
+
+function generarId() {
+    return 'ETIQ_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
+}
+
+function getFechaHoy() {
+    return new Date();
+}
+
+function calcularFechaCaducidad(tipo, fechaOrigenDate, dias) {
+    const cad = new Date(fechaOrigenDate);
+    const diasInt = parseInt(dias) || 5;
+    
+    if (tipo === 'congelacion' && diasInt === DIAS_DEFECTO_CONGELACION) {
+        cad.setMonth(cad.getMonth() + 3);
+    } else {
+        cad.setDate(cad.getDate() + diasInt);
+    }
+    return cad;
+}
+
+function generarQRTexto(producto, lote, tipo, fechaOrigen, fechaCaducidad) {
+    const tipoQR = tipo === 'congelacion' ? 'CONG' 
+                 : tipo === 'descongelacion' ? 'DESC' 
+                 : 'ELAB';
+    return `PROD:${producto}|LOTE:${lote}|FECHA:${fechaOrigen}|CAD:${fechaCaducidad}|TIPO:${tipoQR}`;
+}
+
+function generarLoteAuto() {
+    const hoy = new Date();
+    const lote = `${pad(hoy.getDate())}${pad(hoy.getMonth() + 1)}${pad(hoy.getFullYear() % 100)}`;
+    document.getElementById('lote-input').value = lote;
+    actualizarPreview();
+    toast(`🔢 Lote generado: ${lote}`, 'info');
+}
+
+function cambiarCantidad(cambio) {
+    const input = document.getElementById('cantidad-input');
+    let valor = parseInt(input.value) || 1;
+    valor = Math.max(1, Math.min(50, valor + cambio));
+    input.value = valor;
+    actualizarPreview();
+}
+
+// 🆕 SELECTOR DE TAMAÑO
+function seleccionarTamano(tam) {
+    tamanoEtiqueta = tam;
+    document.querySelectorAll('.tamano-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(tam === 'normal' ? 'tam-normal' : 'tam-grande').classList.add('active');
+    document.getElementById('aviso-tamano').style.display = tam === 'grande' ? 'block' : 'none';
+    actualizarPreview();
+}
+
+// ============================================================
+// 🆕 MODO ENTRADA (nuevo vs manipulación)
+// ============================================================
+function seleccionarModo(modo) {
+    modoEntrada = modo;
+    document.querySelectorAll('.manip-radio').forEach(b => b.classList.remove('active'));
+    document.getElementById(modo === 'nuevo' ? 'modo-nuevo' : 'modo-manip').classList.add('active');
+    
+    const panel = document.getElementById('manip-padre-panel');
+    if (modo === 'manipulacion') {
+        panel.classList.add('visible');
+        const producto = document.getElementById('producto-input').value.trim().toUpperCase();
+        if (producto) cargarPadresDisponibles(producto);
+    } else {
+        panel.classList.remove('visible');
+        padreSeleccionado = null;
+        document.getElementById('zona-cantidades').style.display = 'none';
+        document.getElementById('calc-box').style.display = 'none';
+        document.getElementById('aviso-cad-padre').style.display = 'none';
+    }
+    actualizarPreview();
+}
+
+// ============================================================
+// 🆕 CARGAR PADRES DISPONIBLES
+// ============================================================
+async function cargarPadresDisponibles(producto) {
+    const lista = document.getElementById('lista-padres');
+    lista.innerHTML = '<div class="empty-padres">⏳ Buscando envases disponibles...</div>';
+    
+    try {
+        const { data, error } = await db
+            .from('v_etiquetas_disponibles')
+            .select('*')
+            .ilike('producto', producto)
+            .order('fecha_origen', { ascending: false });
+        
+        if (error) throw error;
+        
+        etiquetasDisponibles = data || [];
+        
+        if (etiquetasDisponibles.length === 0) {
+            lista.innerHTML = '<div class="empty-padres">📭 No hay envases abiertos de este producto</div>';
+            return;
+        }
+        
+        lista.innerHTML = etiquetasDisponibles.map(p => {
+            const dias = Math.ceil((new Date(p.fecha_caducidad) - new Date()) / (1000*60*60*24));
+            const estado = dias < 0 ? '🔴 Caducado' : dias < 7 ? '🟡 Caduca pronto' : '🟢 OK';
+            const unidad = p.unidad_cantidad || 'kg';
+            return `
+                <div class="padre-card" data-id="${p.id}" onclick="seleccionarPadre('${p.id}')">
+                    <div class="nombre">📦 ${p.lote || 'S/L'} · ${p.producto}</div>
+                    <div class="meta">
+                        Abierto: ${formatearFecha(p.fecha_origen)} · 
+                        <span class="restante">${p.cantidad_restante} ${unidad}</span> · 
+                        ${estado} (${dias}d)
+                    </div>
+                </div>
+            `;
+        }).join('');
+        
+    } catch (e) {
+        console.error('Error cargando padres:', e);
+        lista.innerHTML = '<div class="empty-padres">❌ Error al cargar envases</div>';
+    }
+}
+
+function seleccionarPadre(id) {
+    const padre = etiquetasDisponibles.find(p => p.id === id);
+    if (!padre) return;
+    
+    padreSeleccionado = padre;
+    
+    document.querySelectorAll('.padre-card').forEach(c => c.classList.remove('seleccionado'));
+    document.querySelector(`.padre-card[data-id="${id}"]`)?.classList.add('seleccionado');
+    
+    document.getElementById('zona-cantidades').style.display = 'block';
+    document.getElementById('unidad-consumida').value = padre.unidad_cantidad || 'kg';
+    document.getElementById('dias-input').value = DIAS_DEFECTO_SECO_MANIP;
+    
+    recalcularCantidades();
+}
+
+// ============================================================
+// 🆕 RECALCULAR CANTIDADES
+// ============================================================
+function recalcularCantidades() {
+    if (!padreSeleccionado) return;
+    
+    const original = parseFloat(padreSeleccionado.cantidad_restante) || 0;
+    const consumido = parseFloat(document.getElementById('cantidad-consumida').value) || 0;
+    const unidad = document.getElementById('unidad-consumida').value;
+    
+    if (consumido > original) {
+        toast(`⚠️ No puedes consumir más de ${original} ${unidad}`, 'warning');
+        document.getElementById('cantidad-consumida').value = original;
+        return recalcularCantidades();
+    }
+    
+    const restante = Math.max(0, original - consumido);
+    
+    const calcBox = document.getElementById('calc-box');
+    calcBox.style.display = 'block';
+    document.getElementById('calc-original').textContent = `${original} ${unidad}`;
+    document.getElementById('calc-consumido').textContent = `${consumido} ${unidad}`;
+    document.getElementById('calc-restante').textContent = `${restante.toFixed(2)} ${unidad}`;
+    
+    const avisoCad = document.getElementById('aviso-cad-padre');
+    const textoAviso = document.getElementById('aviso-cad-texto');
+    if (padreSeleccionado.fecha_caducidad) {
+        const dias = parseInt(document.getElementById('dias-input').value) || 180;
+        const fechaOrigen = new Date(document.getElementById('fecha-origen-input').value || new Date());
+        const nuevaCad = calcularFechaCaducidad(tipoActual, fechaOrigen, dias);
+        const cadPadre = new Date(padreSeleccionado.fecha_caducidad);
+        
+        if (nuevaCad > cadPadre) {
+            avisoCad.style.display = 'block';
+            textoAviso.innerHTML = `La nueva caducidad (${formatearFecha(nuevaCad)}) sería <strong>posterior</strong> a la del envase original (${formatearFecha(cadPadre)}). Considera no excederla.`;
+        } else {
+            avisoCad.style.display = 'block';
+            textoAviso.innerHTML = `Envase original caduca el <strong>${formatearFecha(cadPadre)}</strong>. La nueva caducidad (${formatearFecha(nuevaCad)}) está dentro del rango. ✅`;
+        }
+    }
+    
+    actualizarPreview();
+}
+
+// ============================================================
+// SELECTOR DE TIPO
+// ============================================================
+function seleccionarTipo(tipo) {
+    tipoActual = tipo;
+    document.querySelectorAll('.tipo-btn').forEach(b => b.classList.remove('active'));
+    document.querySelector(`.tipo-btn[data-tipo="${tipo}"]`).classList.add('active');
+    
+    const label = document.getElementById('fecha-origen-label');
+    const info = document.getElementById('cad-info');
+    const previewTipo = document.getElementById('preview-tipo');
+    const diasInput = document.getElementById('dias-input');
+    const fechaOrigenInput = document.getElementById('fecha-origen-input');
+    
+    if (tipo === 'elaboracion') {
+        label.textContent = 'Fecha de Elaboración';
+        info.textContent = 'La caducidad se calcula desde la fecha de elaboración';
+        previewTipo.textContent = '🍳 ELABORACIÓN';
+        previewTipo.style.background = '#dbeafe';
+        previewTipo.style.color = '#1d4ed8';
+        fechaOrigenInput.value = formatearFechaInput(getFechaHoy());
+        diasInput.value = 5;
+    } else if (tipo === 'congelacion') {
+        label.textContent = 'Fecha de Congelación';
+        info.textContent = '❄️ Caducidad por defecto: 3 MESES (editable)';
+        previewTipo.textContent = '❄️ CONGELACIÓN';
+        previewTipo.style.background = '#cffafe';
+        previewTipo.style.color = '#0e7490';
+        fechaOrigenInput.value = formatearFechaInput(getFechaHoy());
+        diasInput.value = DIAS_DEFECTO_CONGELACION;
+    } else if (tipo === 'descongelacion') {
+        label.textContent = 'Fecha de Descongelación';
+        info.textContent = 'La caducidad se calcula desde la fecha de descongelación (+3 días)';
+        previewTipo.textContent = '🧊 DESCONGELACIÓN';
+        previewTipo.style.background = '#e0f2fe';
+        previewTipo.style.color = '#0369a1';
+        fechaOrigenInput.value = formatearFechaInput(getFechaHoy());
+        diasInput.value = 3;
+    }
+    
+    actualizarLabelDias();
+    actualizarPreview();
+    if (padreSeleccionado) recalcularCantidades();
+}
+
+function actualizarLabelDias() {
+    const dias = parseInt(document.getElementById('dias-input').value) || 0;
+    const label = document.getElementById('dias-label');
+    if (tipoActual === 'congelacion' && dias === DIAS_DEFECTO_CONGELACION) {
+        label.textContent = 'días (3 meses)';
+    } else if (modoEntrada === 'manipulacion' && dias === DIAS_DEFECTO_SECO_MANIP) {
+        label.textContent = 'días (6 meses)';
+    } else {
+        label.textContent = 'días';
+    }
+}
+
+function generarQRPreview(texto) {
+    const container = document.getElementById('preview-qr');
+    container.innerHTML = '';
+    if (!texto) return;
+    try {
+        new QRCode(container, { text: texto, width: 110, height: 110, colorDark: "#000000", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.H });
+    } catch(e) { console.log('Error QR:', e); }
+}
+
+function cambiarTab(tabId) {
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(tabId).classList.add('active');
+    document.querySelector(`.tab-btn[data-tab="${tabId}"]`).classList.add('active');
+    
+    if (tabId === 'tab-historial') cargarHistorial();
+    if (tabId === 'tab-nueva') document.getElementById('producto-input').focus();
+    if (tabId === 'tab-consultar') document.getElementById('buscar-producto').focus();
+}
+
+// ============================================================
+// AUTOCOMPLETADO
+// ============================================================
+let timeoutAutocomplete = null;
+
+function buscarAutocompletado(inputId, suggestionsId, callback) {
+    const input = document.getElementById(inputId);
+    const box = document.getElementById(suggestionsId);
+    const texto = input.value.trim().toUpperCase();
+    
+    if (!texto || texto.length < 2) {
+        box.style.display = 'none';
+        return;
+    }
+    
+    const coincidencias = historialGlobal
+        .filter(e => e.producto && e.producto.toUpperCase().includes(texto))
+        .sort((a, b) => new Date(b.fecha_origen) - new Date(a.fecha_origen));
+    
+    const unicos = {};
+    coincidencias.forEach(e => {
+        const key = e.producto.toUpperCase();
+        if (!unicos[key]) unicos[key] = e;
+    });
+    
+    const resultados = Object.values(unicos).slice(0, 8);
+    
+    if (resultados.length === 0) { box.style.display = 'none'; return; }
+    
+    box.innerHTML = '';
+    resultados.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'suggestion-item';
+        const tipoLabel = item.tipo === 'congelacion' ? '❄️' : item.tipo === 'descongelacion' ? '🧊' : '🍳';
+        div.innerHTML = `
+            <div>
+                <span class="nombre">${item.producto}</span>
+                <span class="info ml-2">${tipoLabel} ${formatearFecha(item.fecha_origen)}</span>
+            </div>
+            <span class="badge-ultima">${item.dias_caducidad}d</span>
+        `;
+        div.onclick = () => {
+            input.value = item.producto;
+            box.style.display = 'none';
+            if (inputId === 'buscar-producto') {
+                buscarUltimaElaboracion();
+            } else if (callback) {
+                callback(item);
+            }
+        };
+        box.appendChild(div);
+    });
+    box.style.display = 'block';
+}
+
+document.getElementById('producto-input').addEventListener('input', function() {
+    clearTimeout(timeoutAutocomplete);
+    timeoutAutocomplete = setTimeout(() => {
+        buscarAutocompletado('producto-input', 'autocomplete-suggestions', (item) => {
+            if (item.tipo) seleccionarTipo(item.tipo);
+            document.getElementById('dias-input').value = item.dias_caducidad || 5;
+            document.getElementById('fecha-origen-input').value = formatearFechaInput(item.fecha_origen);
+            if (item.lote) document.getElementById('lote-input').value = item.lote;
+            actualizarLabelDias();
+            actualizarPreview();
+            mostrarMarquesina(item);
+            guardarNombreProducto(item.producto);
+        });
+    }, 300);
+});
+
+document.getElementById('producto-input').addEventListener('blur', function() {
+    const producto = this.value.trim().toUpperCase();
+    if (producto && producto.length >= 3) {
+        if (modoEntrada === 'manipulacion') {
+            cargarPadresDisponibles(producto);
+        }
+        const existe = historialGlobal.some(e => 
+            e.producto && e.producto.toUpperCase() === producto
+        );
+        if (!existe) guardarNombreProducto(producto);
+    }
+});
+
+document.getElementById('buscar-producto').addEventListener('input', function() {
+    clearTimeout(timeoutAutocomplete);
+    timeoutAutocomplete = setTimeout(() => {
+        buscarAutocompletado('buscar-producto', 'autocomplete-buscar', null);
+    }, 300);
+});
+
+document.addEventListener('click', (e) => {
+    if (!e.target.closest('.autocomplete-container')) {
+        document.querySelectorAll('.autocomplete-suggestions').forEach(b => b.style.display = 'none');
+    }
+});
+
+// ============================================================
+// MARQUESINA
+// ============================================================
+function mostrarMarquesina(item) {
+    const marq = document.getElementById('marquesina');
+    if (item) {
+        marq.style.display = 'block';
+        document.getElementById('marq-producto').textContent = item.producto;
+        const tipoLabel = item.tipo === 'congelacion' ? 'Congelado' 
+                        : item.tipo === 'descongelacion' ? 'Descongelado' 
+                        : 'Elaborado';
+        document.getElementById('marq-fecha-label').innerHTML = `📅 ${tipoLabel}: <span id="marq-elab">${formatearFecha(item.fecha_origen)}</span>`;
+        document.getElementById('marq-cad').textContent = formatearFecha(item.fecha_caducidad);
+        ultimoRegistro = item;
+    } else {
+        marq.style.display = 'none';
+        ultimoRegistro = null;
+    }
+}
+
+function reimprimirUltimo() {
+    if (!ultimoRegistro) { toast('No hay ultimo registro', 'warning'); return; }
+    reimprimirEtiqueta(ultimoRegistro);
+}
+
+// ============================================================
+// PREVIEW
+// ============================================================
+function cambiarDias(cambio) {
+    const input = document.getElementById('dias-input');
+    let valor = parseInt(input.value) || 5;
+    valor = Math.max(1, Math.min(365, valor + cambio));
+    input.value = valor;
+    actualizarLabelDias();
+    actualizarPreview();
+    if (padreSeleccionado) recalcularCantidades();
+}
+
+function actualizarPreview() {
+    const producto = document.getElementById('producto-input').value.trim().toUpperCase();
+    const lote = document.getElementById('lote-input').value.trim().toUpperCase() || 'S/L';
+    const dias = parseInt(document.getElementById('dias-input').value) || 5;
+    const cantidad = parseInt(document.getElementById('cantidad-input').value) || 1;
+    const fechaOrigen = document.getElementById('fecha-origen-input').value;
+    const fechaOrigenDate = fechaOrigen ? new Date(fechaOrigen) : getFechaHoy();
+    
+    const caducidad = calcularFechaCaducidad(tipoActual, fechaOrigenDate, dias);
+    
+    const preview = document.getElementById('preview');
+    if (producto && fechaOrigen) {
+        preview.style.display = 'block';
+        const tipoLabel = tipoActual === 'congelacion' ? 'Congelado' 
+                        : tipoActual === 'descongelacion' ? 'Descongelado' 
+                        : 'Elaborado';
+        document.getElementById('preview-producto').textContent = producto;
+        document.getElementById('preview-lote').innerHTML = `<span class="etiqueta">Lote:</span> ${lote}`;
+        document.getElementById('preview-fecha-origen').innerHTML = `<span class="etiqueta">${tipoLabel}:</span> ${formatearFecha(fechaOrigenDate)}`;
+        document.getElementById('preview-caducidad').textContent = `⚠️ CAD: ${formatearFecha(caducidad)}`;
+        
+        // 🆕 Indicador de tamaño en la preview
+        const iconoTam = tamanoEtiqueta === 'grande' ? '📜' : '🏷️';
+        const labelTam = tamanoEtiqueta === 'grande' ? 'Grande 62×100mm' : 'Normal 62×60mm';
+        document.getElementById('preview-cantidad').textContent = 
+            `${iconoTam} ${cantidad} etiqueta${cantidad > 1 ? 's' : ''} · ${labelTam}`;
+        
+        const qrTexto = generarQRTexto(producto, lote, tipoActual, formatearFecha(fechaOrigenDate), formatearFecha(caducidad));
+        generarQRPreview(qrTexto);
+    } else {
+        preview.style.display = 'none';
+    }
+}
+
+function limpiarTodo() {
+    document.getElementById('producto-input').value = '';
+    document.getElementById('lote-input').value = '';
+    document.getElementById('cantidad-input').value = '1';
+    document.getElementById('cantidad-consumida').value = '';
+    document.getElementById('preview').style.display = 'none';
+    document.getElementById('preview-qr').innerHTML = '';
+    document.getElementById('marquesina').style.display = 'none';
+    document.getElementById('producto-input').focus();
+    ultimoRegistro = null;
+    padreSeleccionado = null;
+    seleccionarModo('nuevo');
+    seleccionarTipo('elaboracion');
+    seleccionarTamano('normal');
+}
+
+// ============================================================
+// AUTOGUARDADO DE PRODUCTOS
+// ============================================================
+function guardarNombreProducto(producto) {
+    if (!producto) return;
+    const existe = historialGlobal.some(e => e.producto && e.producto.toUpperCase() === producto.toUpperCase());
+    if (!existe) {
+        const registro = {
+            id: generarId(), producto, lote: 'S/L', tipo: 'elaboracion',
+            dias_caducidad: 5,
+            fecha_origen: new Date().toISOString(),
+            fecha_caducidad: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString(),
+            created_at: new Date().toISOString(),
+            cantidad: 1,
+            tamano: 'normal'
+        };
+        db.from('etiquetas_rapidas').insert([registro]).then(({ error }) => {
+            if (!error) cargarHistorial();
+        });
+    }
+}
+
+async function guardarRegistroEnSupabase(registro) {
+    try {
+        const { error } = await db.from('etiquetas_rapidas').insert([registro]);
+        if (error) {
+            console.error('Error guardando etiqueta:', error);
+            if (error.message && error.message.toLowerCase().includes('check')) {
+                toast('⚠️ Revisa constraints de la tabla', 'warning');
+            }
+        } else {
+            cargarHistorial();
+        }
+    } catch (e) { console.error(e); }
+}
+
+// ============================================================
+// ACTUALIZAR FICHA (auto)
+// ============================================================
+async function actualizarFichaDesdeEtiqueta(producto, lote, fechaOrigenDate, tipo) {
+    try {
+        const { data: fichas, error } = await db.from('fichas').select('*')
+            .ilike('nombre_produccion', producto)
+            .order('created_at', { ascending: false }).limit(1);
+        if (error) throw error;
+        if (!fichas || fichas.length === 0) return { actualizada: false, motivo: 'sin_ficha' };
+        const ficha = fichas[0];
+        
+        const { data: recepciones } = await db.from('recepciones')
+            .select('producto, proveedor, fecha_recibido, fecha_registro')
+            .order('fecha_recibido', { ascending: false }).limit(1000);
+        const recepList = recepciones || [];
+        
+        const lineas = (ficha.ingredientes_detalle || '').split('\n').filter(l => l.trim());
+        const nuevosIngredientes = lineas.map(linea => {
+            const limpia = linea.replace(/^•\s*/, '').trim();
+            const match = limpia.match(/^(.+?)\s*\(Lote Prov:\s*(.+?)\)\s*-\s*Llegada:\s*(.+)$/i);
+            let prod, prov, fechaAnt;
+            if (match) { prod = match[1].trim(); prov = match[2].trim(); fechaAnt = match[3].trim(); }
+            else { prod = limpia; prov = 'S/P'; fechaAnt = 'S/F'; }
+            
+            const recep = recepList.find(r => r.producto && r.producto.toUpperCase().includes(prod.toUpperCase()));
+            if (recep) {
+                const fechaRec = recep.fecha_recibido || recep.fecha_registro;
+                const fechaNueva = formatearFecha(new Date(fechaRec));
+                const dAnt = fechaAnt.includes('/') ? new Date(fechaAnt.split('/').reverse().join('-')) : null;
+                const dNue = new Date(fechaRec);
+                if (!dAnt || isNaN(dAnt) || dNue > dAnt) {
+                    return `• ${prod} (Lote Prov: ${recep.proveedor || prov}) - Llegada: ${fechaNueva}`;
+                }
+            }
+            return `• ${prod} (Lote Prov: ${prov}) - Llegada: ${fechaAnt}`;
+        });
+        
+        const fechaISO = fechaOrigenDate.toISOString().split('T')[0];
+        const { error: errUpd } = await db.from('fichas').update({
+            lote, fecha_preparacion: fechaISO, fecha_llegada_ingredientes: fechaISO,
+            ingredientes_detalle: nuevosIngredientes.join('\n')
+        }).eq('id', ficha.id);
+        if (errUpd) throw errUpd;
+        return { actualizada: true, ficha_nombre: ficha.nombre_produccion };
+    } catch (e) {
+        console.error('❌ Error actualizando ficha:', e);
+        return { actualizada: false, motivo: e.message };
+    }
+}
+
+// ============================================================
+// 🖨️ IMPRIMIR ETIQUETA (con soporte manipulación + tamaño)
+// ============================================================
+async function imprimirEtiqueta() {
+    const producto = document.getElementById('producto-input').value.trim().toUpperCase();
+    const lote = document.getElementById('lote-input').value.trim().toUpperCase() || 'S/L';
+    const dias = parseInt(document.getElementById('dias-input').value) || 5;
+    const cantidad = parseInt(document.getElementById('cantidad-input').value) || 1;
+    const fechaOrigen = document.getElementById('fecha-origen-input').value;
+    
+    if (!producto) { toast('⚠️ Escribe o selecciona un producto', 'warning'); return; }
+    if (!fechaOrigen) { toast('⚠️ Selecciona una fecha', 'warning'); return; }
+    
+    let cantidadConsumida = 0;
+    let cantidadOriginal = null;
+    let cantidadRestante = null;
+    let lotePadreId = null;
+    let unidadCantidad = 'kg';
+    
+    if (modoEntrada === 'manipulacion') {
+        if (!padreSeleccionado) {
+            toast('⚠️ Selecciona el envase del que viene', 'warning');
+            return;
+        }
+        cantidadConsumida = parseFloat(document.getElementById('cantidad-consumida').value) || 0;
+        unidadCantidad = document.getElementById('unidad-consumida').value;
+        
+        if (cantidadConsumida <= 0) {
+            toast('⚠️ Indica cuánto has consumido del envase padre', 'warning');
+            return;
+        }
+        if (cantidadConsumida > parseFloat(padreSeleccionado.cantidad_restante)) {
+            toast('⚠️ No puedes consumir más de lo que hay', 'error');
+            return;
+        }
+        
+        cantidadOriginal = parseFloat(padreSeleccionado.cantidad_restante);
+        cantidadRestante = Math.max(0, cantidadOriginal - cantidadConsumida);
+        lotePadreId = padreSeleccionado.id;
+    }
+    
+    const fechaOrigenDate = new Date(fechaOrigen);
+    const caducidad = calcularFechaCaducidad(tipoActual, fechaOrigenDate, dias);
+    
+    const fechaCad = formatearFecha(caducidad);
+    const fechaOrig = formatearFecha(fechaOrigenDate);
+    const tipoTexto = tipoActual === 'congelacion' ? 'Congelado' 
+                    : tipoActual === 'descongelacion' ? 'Descongelado' 
+                    : 'Elaborado';
+    const qrTexto = generarQRTexto(producto, lote, tipoActual, fechaOrig, fechaCad);
+    
+    const etiquetas = [];
+    for (let i = 0; i < cantidad; i++) {
+        etiquetas.push({
+            producto, unidad: lote,
+            fecha: `${tipoTexto}: ${fechaOrig}`,
+            texto_qr: qrTexto
+        });
+    }
+    
+    const diffMs = caducidad - fechaOrigenDate;
+    const diasAGuardar = Math.round(diffMs / (1000 * 60 * 60 * 24));
+    
+    const registro = {
+        id: generarId(),
+        producto, lote, tipo: tipoActual,
+        dias_caducidad: diasAGuardar,
+        fecha_origen: fechaOrigenDate.toISOString(),
+        fecha_caducidad: caducidad.toISOString(),
+        created_at: new Date().toISOString(),
+        cantidad,
+        lote_padre_id: lotePadreId,
+        cantidad_original: cantidadOriginal,
+        cantidad_consumida: cantidadConsumida > 0 ? cantidadConsumida : 0,
+        cantidad_restante: cantidadRestante !== null ? cantidadRestante : 1,
+        unidad_cantidad: unidadCantidad,
+        tamano: tamanoEtiqueta   // 🆕
+    };
+    
+    try {
+        const response = await fetch(API_URL + '/imprimir_etiqueta_rapida_v2', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
+            body: JSON.stringify({ etiquetas, tamano: tamanoEtiqueta })   // 🆕
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+            const iconoTipo = tipoActual === 'congelacion' ? '❄️' : tipoActual === 'descongelacion' ? '🧊' : '🍳';
+            const iconoTam = tamanoEtiqueta === 'grande' ? '📜' : '🏷️';
+            let msgExtra = '';
+            if (modoEntrada === 'manipulacion') {
+                msgExtra = ` · 🔗 Manipulación (quedan ${cantidadRestante.toFixed(2)}${unidadCantidad})`;
+            }
+            toast(`${iconoTipo} ${iconoTam} ${cantidad} etiqueta${cantidad > 1 ? 's' : ''} en cola${msgExtra}`, 'success');
+            
+            setTimeout(() => guardarRegistroEnSupabase(registro), 100);
+            
+            if (tipoActual === 'elaboracion' || tipoActual === 'congelacion') {
+                actualizarFichaDesdeEtiqueta(producto, lote, fechaOrigenDate, tipoActual)
+                    .then(res => {
+                        if (res.actualizada) {
+                            setTimeout(() => toast(`🔄 Ficha "${res.ficha_nombre}" sincronizada`, 'info'), 800);
+                        }
+                    })
+                    .catch(e => console.warn(e));
+            }
+            
+            mostrarMarquesina(registro);
+            
+            if (modoEntrada === 'manipulacion' && padreSeleccionado) {
+                setTimeout(() => {
+                    toast(`📦 Envase original ${padreSeleccionado.lote} cerrado (manipulado)`, 'info');
+                }, 1500);
+            }
+            
+        } else {
+            toast('❌ Error al imprimir: ' + (data.message || 'Error desconocido'), 'error');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        toast('❌ Error de conexion', 'error');
+    }
+}
+
+// ============================================================
+// REIMPRIMIR
+// ============================================================
+async function reimprimirEtiqueta(registro) {
+    if (!registro) return;
+    
+    const fechaCad = formatearFecha(registro.fecha_caducidad);
+    const fechaOrig = formatearFecha(registro.fecha_origen);
+    const lote = registro.lote || 'S/L';
+    const tipoTexto = registro.tipo === 'congelacion' ? 'Congelado' 
+                    : registro.tipo === 'descongelacion' ? 'Descongelado' 
+                    : 'Elaborado';
+    const qrTexto = generarQRTexto(registro.producto, lote, registro.tipo || 'elaboracion', fechaOrig, fechaCad);
+    
+    const cantidad = registro.cantidad || 1;
+    const etiquetas = [];
+    for (let i = 0; i < cantidad; i++) {
+        etiquetas.push({
+            producto: registro.producto, unidad: `${lote}`,
+            fecha: `${tipoTexto}: ${fechaOrig}`, texto_qr: qrTexto
+        });
+    }
+    
+    // 🆕 Respetar tamaño original
+    const tamanoOriginal = registro.tamano || 'normal';
+    
+    try {
+        const response = await fetch(API_URL + '/imprimir_etiqueta_rapida_v2', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
+            body: JSON.stringify({ etiquetas, tamano: tamanoOriginal })
+        });
+        if (response.ok) {
+            const iconoTam = tamanoOriginal === 'grande' ? '📜' : '🏷️';
+            toast(`✅ ${cantidad} etiqueta(s) de ${registro.producto} reimpresa(s) ${iconoTam}`, 'success');
+        } else {
+            toast('❌ Error al reimprimir', 'error');
+        }
+    } catch (error) {
+        toast('❌ Error de conexion', 'error');
+    }
+}
+
+// ============================================================
+// BUSCAR ÚLTIMA ELABORACIÓN
+// ============================================================
+async function buscarUltimaElaboracion() {
+    const producto = document.getElementById('buscar-producto').value.trim().toUpperCase();
+    const resultadoDiv = document.getElementById('resultado-busqueda');
+    const noEncontrado = document.getElementById('resultado-no-encontrado');
+    
+    if (!producto) { toast('⚠️ Escribe un producto para buscar', 'warning'); return; }
+    
+    try {
+        const { data, error } = await db.from('etiquetas_rapidas').select('*')
+            .ilike('producto', '%' + producto + '%')
+            .order('fecha_origen', { ascending: false }).limit(1);
+        
+        if (error) throw error;
+        
+        if (data && data.length > 0) {
+            const item = data[0];
+            ultimoBuscado = item;
+            resultadoDiv.style.display = 'block';
+            noEncontrado.style.display = 'none';
+            document.getElementById('res-producto').textContent = item.producto;
+            const tipoTexto = item.tipo === 'congelacion' ? '❄️ Congelado' 
+                            : item.tipo === 'descongelacion' ? '🧊 Descongelado' 
+                            : '🍳 Elaborado';
+            document.getElementById('res-tipo').textContent = tipoTexto;
+            document.getElementById('res-lote-text').textContent = item.lote || 'S/L';
+            document.getElementById('res-elab').textContent = formatearFecha(item.fecha_origen);
+            document.getElementById('res-cad').textContent = formatearFecha(item.fecha_caducidad);
+            document.getElementById('res-dias').textContent = item.dias_caducidad + ' dias';
+            
+            const cantDiv = document.getElementById('res-cantidades');
+            if (item.cantidad_original) {
+                cantDiv.style.display = 'block';
+                const u = item.unidad_cantidad || 'kg';
+                document.getElementById('res-orig').textContent = `${item.cantidad_original} ${u}`;
+                document.getElementById('res-cons').textContent = `${item.cantidad_consumida || 0} ${u}`;
+                document.getElementById('res-rest').textContent = `${item.cantidad_restante || 0} ${u}`;
+            } else {
+                cantDiv.style.display = 'none';
+            }
+            
+            document.getElementById('res-id').textContent = item.id;
+            mostrarMarquesina(item);
+        } else {
+            resultadoDiv.style.display = 'none';
+            noEncontrado.style.display = 'block';
+            ultimoBuscado = null;
+        }
+    } catch (error) {
+        console.error('Error al buscar:', error);
+        toast('❌ Error al buscar', 'error');
+    }
+}
+
+// 🆕 VER ÁRBOL COMPLETO
+async function verArbolProducto() {
+    const producto = document.getElementById('buscar-producto').value.trim().toUpperCase();
+    if (!producto) { toast('⚠️ Escribe un producto primero', 'warning'); return; }
+    
+    try {
+        const { data, error } = await db.from('v_arbol_manipulaciones').select('*')
+            .ilike('producto', '%' + producto + '%')
+            .order('raiz_id').order('nivel').order('fecha_origen');
+        
+        if (error) throw error;
+        
+        if (!data || data.length === 0) {
+            toast(`📭 No hay manipulaciones de "${producto}"`, 'warning');
+            return;
+        }
+        
+        const arboles = {};
+        data.forEach(item => {
+            if (!arboles[item.raiz_id]) arboles[item.raiz_id] = [];
+            arboles[item.raiz_id].push(item);
+        });
+        
+        let html = '';
+        for (const raizId in arboles) {
+            const items = arboles[raizId];
+            html += `<div style="margin-bottom:16px;">`;
+            items.forEach(item => {
+                const u = item.unidad_cantidad || 'kg';
+                const clases = item.nivel === 0 ? 'arbol-item raiz' : 'arbol-item';
+                html += `
+                    <div class="${clases}" style="margin-left:${item.nivel * 20}px;">
+                        <span class="nivel-badge">${item.nivel}</span>
+                        ${item.nivel > 0 ? '<span class="flecha">└─</span>' : ''}
+                        <strong>${item.lote}</strong>
+                        <span class="fecha">📅 ${formatearFecha(item.fecha_origen)}</span>
+                        <div style="margin-top:4px;">
+                            <span class="restante-info">💎 Quedan: ${item.cantidad_restante} ${u}</span>
+                            ${item.cantidad_consumida > 0 ? `<span class="consumido-info"> · 🔥 Consumido: ${item.cantidad_consumida} ${u}</span>` : ''}
+                        </div>
+                        <div class="fecha">⚠️ CAD: ${formatearFecha(item.fecha_caducidad)}</div>
+                    </div>
+                `;
+            });
+            html += `</div>`;
+        }
+        
+        Swal.fire({
+            title: `🌳 Árbol de ${producto}`,
+            html: `<div style="text-align:left; max-height:60vh; overflow-y:auto; padding:8px;">${html}</div>`,
+            width: 700,
+            showCloseButton: true,
+            confirmButtonText: 'Cerrar',
+            confirmButtonColor: '#8b5cf6'
+        });
+        
+    } catch (e) {
+        console.error('Error al cargar árbol:', e);
+        toast('❌ Error al cargar árbol', 'error');
+    }
+}
+
+function reimprimirDesdeBusqueda() {
+    if (ultimoBuscado) reimprimirEtiqueta(ultimoBuscado);
+    else toast('⚠️ No hay resultado', 'warning');
+}
+
+document.getElementById('buscar-producto').addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); buscarUltimaElaboracion(); }
+});
+
+// ============================================================
+// HISTORIAL
+// ============================================================
+async function cargarHistorial() {
+    const container = document.getElementById('historial-lista');
+    try {
+        const { data, error } = await db.from('etiquetas_rapidas').select('*')
+            .order('created_at', { ascending: false }).limit(50);
+        
+        if (error) throw error;
+        historialGlobal = data || [];
+        
+        if (historialGlobal.length === 0) {
+            container.innerHTML = '<div class="text-center text-slate-400 text-sm py-4">📭 No hay registros</div>';
+            document.getElementById('statusBadge').className = 'badge-online';
+            document.getElementById('statusBadge').textContent = '🟢 Online';
+            return;
+        }
+        
+        document.getElementById('statusBadge').className = 'badge-online';
+        document.getElementById('statusBadge').textContent = '🟢 Online';
+        
+        container.innerHTML = historialGlobal.map(entry => {
+            const tipoTexto = entry.tipo === 'congelacion' ? '❄️' 
+                            : entry.tipo === 'descongelacion' ? '🧊' 
+                            : '🍳';
+            const cant = entry.cantidad || 1;
+            const esManip = entry.lote_padre_id ? '🔗' : '';
+            const iconoTam = entry.tamano === 'grande' ? '📜' : '🏷️';
+            const restInfo = entry.cantidad_original 
+                ? `<div class="info" style="color:#8b5cf6;">💎 Quedan: ${entry.cantidad_restante} ${entry.unidad_cantidad || 'kg'}</div>` 
+                : '';
+            return `
+            <div class="historial-item">
+                <div>
+                    <div class="nombre">${tipoTexto} ${esManip} ${iconoTam} ${entry.producto}</div>
+                    <div class="info">📦 Lote: ${entry.lote || 'S/L'}</div>
+                    <div class="info">📅 ${formatearFecha(entry.fecha_origen)}</div>
+                    <div class="info fecha-cad">⚠️ CAD: ${formatearFecha(entry.fecha_caducidad)}</div>
+                    <div class="info">📄 ${cant} etiqueta${cant > 1 ? 's' : ''}</div>
+                    ${restInfo}
+                </div>
+                <button onclick="reimprimirEtiqueta(historialGlobal.find(e => e.id === '${entry.id}'))" class="btn btn-success btn-sm">🔄 Reimprimir</button>
+            </div>
+        `}).join('');
+        
+    } catch (error) {
+        console.error('Error al cargar historial:', error);
+        container.innerHTML = '<div class="text-center text-red-500 text-sm py-4">❌ Error al cargar</div>';
+        document.getElementById('statusBadge').className = 'badge-offline';
+        document.getElementById('statusBadge').textContent = '🔴 Offline';
+    }
+}
+
+function filtrarHistorial() {
+    const filtro = document.getElementById('filtro-historial').value.trim().toUpperCase();
+    const container = document.getElementById('historial-lista');
+    if (!filtro) { cargarHistorial(); return; }
+    
+    const filtradas = historialGlobal.filter(e => e.producto && e.producto.toUpperCase().includes(filtro));
+    if (filtradas.length === 0) {
+        container.innerHTML = '<div class="text-center text-slate-400 text-sm py-4">No hay coincidencias</div>';
+        return;
+    }
+    
+    container.innerHTML = filtradas.map(entry => {
+        const tipoTexto = entry.tipo === 'congelacion' ? '❄️' : entry.tipo === 'descongelacion' ? '🧊' : '🍳';
+        const iconoTam = entry.tamano === 'grande' ? '📜' : '🏷️';
+        return `
+        <div class="historial-item">
+            <div>
+                <div class="nombre">${tipoTexto} ${iconoTam} ${entry.producto}</div>
+                <div class="info">📦 Lote: ${entry.lote || 'S/L'}</div>
+                <div class="info">📅 ${formatearFecha(entry.fecha_origen)}</div>
+                <div class="info fecha-cad">⚠️ CAD: ${formatearFecha(entry.fecha_caducidad)}</div>
+            </div>
+            <button onclick="reimprimirEtiqueta(historialGlobal.find(e => e.id === '${entry.id}'))" class="btn btn-success btn-sm">🔄 Reimprimir</button>
+        </div>
+    `}).join('');
+}
+
+// ============================================================
+// EVENTOS
+// ============================================================
+document.getElementById('producto-input').addEventListener('input', actualizarPreview);
+document.getElementById('lote-input').addEventListener('input', actualizarPreview);
+document.getElementById('producto-input').addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); document.getElementById('lote-input').focus(); }
+});
+document.getElementById('lote-input').addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); document.getElementById('fecha-origen-input').focus(); }
+});
+document.getElementById('dias-input').addEventListener('change', () => { actualizarLabelDias(); actualizarPreview(); if (padreSeleccionado) recalcularCantidades(); });
+document.getElementById('dias-input').addEventListener('input', () => { actualizarLabelDias(); actualizarPreview(); });
+document.getElementById('fecha-origen-input').addEventListener('change', () => { actualizarPreview(); if (padreSeleccionado) recalcularCantidades(); });
+document.getElementById('cantidad-input').addEventListener('change', actualizarPreview);
+document.getElementById('cantidad-input').addEventListener('input', actualizarPreview);
+
+// ============================================================
+// INICIALIZAR
+// ============================================================
+cargarHistorial();
+document.getElementById('producto-input').focus();
+seleccionarTipo('elaboracion');
+
+fetch(API_URL + '/health', { headers: { 'ngrok-skip-browser-warning': 'true' } })
+.then(res => { if (res.ok) { document.getElementById('statusBadge').className = 'badge-online'; document.getElementById('statusBadge').textContent = '🟢 Online'; } })
+.catch(() => { document.getElementById('statusBadge').className = 'badge-offline'; document.getElementById('statusBadge').textContent = '🔴 Offline'; });
+
+window.cambiarDias = cambiarDias;
+window.cambiarCantidad = cambiarCantidad;
+window.imprimirEtiqueta = imprimirEtiqueta;
+window.limpiarTodo = limpiarTodo;
+window.cargarHistorial = cargarHistorial;
+window.reimprimirEtiqueta = reimprimirEtiqueta;
+window.reimprimirUltimo = reimprimirUltimo;
+window.buscarUltimaElaboracion = buscarUltimaElaboracion;
+window.reimprimirDesdeBusqueda = reimprimirDesdeBusqueda;
+window.cambiarTab = cambiarTab;
+window.filtrarHistorial = filtrarHistorial;
+window.seleccionarTipo = seleccionarTipo;
+window.generarLoteAuto = generarLoteAuto;
+window.seleccionarModo = seleccionarModo;
+window.seleccionarPadre = seleccionarPadre;
+window.recalcularCantidades = recalcularCantidades;
+window.verArbolProducto = verArbolProducto;
+window.seleccionarTamano = seleccionarTamano;
+</script>
+</body>
+</html>
